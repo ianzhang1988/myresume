@@ -46,6 +46,18 @@ python main.py
   - 中部：工作经历列表，点击条目查看详细 Markdown 说明，按 `← Back` 返回
   - 下部：其他信息列表，同样支持点击查看详情
 
+### Web 在线浏览
+
+```bash
+python main.py --web
+# 默认在 http://127.0.0.1:8080 启动只读浏览页面
+
+# 指定地址和端口
+python main.py --web --host 0.0.0.0 --port 9000
+```
+
+浏览器中以网页形式展示简历，布局与 TUI 一致（1:2:1），点击工作经历/其他信息条目可展开查看详细 Markdown 内容。
+
 ### Web 在线编辑
 
 ```bash
