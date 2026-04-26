@@ -1,6 +1,6 @@
 from textual.widget import Widget
 from textual.widgets import Markdown
-from textual.containers import Horizontal
+from textual.containers import Horizontal, VerticalScroll
 from textual.app import ComposeResult
 from ..database import get_intros
 
@@ -16,10 +16,14 @@ class IntroPanel(Widget):
     IntroPanel Horizontal {
         height: 1fr;
     }
-    IntroPanel Markdown {
+    IntroPanel VerticalScroll {
         width: 1fr;
         height: 1fr;
         border: solid $primary-darken-2;
+    }
+    IntroPanel Markdown {
+        width: 1fr;
+        height: auto;
         padding: 0 1;
     }
     """
@@ -35,5 +39,7 @@ class IntroPanel(Widget):
                 skills_content = intro.content
 
         with Horizontal():
-            yield Markdown(basic_content, id="intro_basic")
-            yield Markdown(skills_content, id="intro_skills")
+            with VerticalScroll():
+                yield Markdown(basic_content, id="intro_basic")
+            with VerticalScroll():
+                yield Markdown(skills_content, id="intro_skills")
