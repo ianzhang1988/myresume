@@ -71,15 +71,12 @@ def export_pdf(output_path: str, full_detail: bool = False) -> None:
 
     # Extract name and other contacts
     name = ""
-    main_parts = []
-    website = ""
+    contact_parts = []
     for c in contacts:
         if c.type == "Name":
             name = c.value
-        elif c.type == "访问本简历":
-            website = f"{c.type}: {c.value}"
         else:
-            main_parts.append(f"{c.type}: {c.value}")
+            contact_parts.append(f"{c.type}: {c.value}")
 
     # Name header
     pdf.set_font("NotoSansSC", "B", 18)
@@ -87,9 +84,7 @@ def export_pdf(output_path: str, full_detail: bool = False) -> None:
 
     # Contacts (left aligned)
     pdf.set_font("NotoSansSC", "", 10)
-    pdf.cell(0, 6, "  |  ".join(main_parts), align="L", new_x="LMARGIN", new_y="NEXT")
-    if website:
-        pdf.cell(0, 6, website, align="L", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 6, "  |  ".join(contact_parts), align="L", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
     # Intro
