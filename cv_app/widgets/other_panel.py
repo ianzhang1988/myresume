@@ -1,10 +1,11 @@
 from textual.widget import Widget
-from textual.widgets import DataTable
+from textual.widgets import Static
 from textual.widgets import ContentSwitcher
 from textual.app import ComposeResult
 from ..database import get_other_infos
 from ..models import OtherInfo
 from .detail_view import DetailView
+from .clickable_table import ClickableDataTable
 
 
 class OtherPanel(Widget):
@@ -16,7 +17,13 @@ class OtherPanel(Widget):
         border: solid $primary;
         padding: 0 1;
     }
-    OtherPanel DataTable {
+    OtherPanel Static#other_hint {
+        height: auto;
+        color: $text-muted;
+        text-style: italic;
+        padding: 0 1 1 1;
+    }
+    OtherPanel ClickableDataTable {
         height: 1fr;
         border: none;
     }
@@ -29,7 +36,8 @@ class OtherPanel(Widget):
 
     def compose(self) -> ComposeResult:
         self.others = get_other_infos()
-        table = DataTable(id="other_table", cursor_type="row")
+        yield Static("单击行查看详情", id="other_hint")
+        table = ClickableDataTable(id="other_table", cursor_type="row")
         table.add_columns("Title", "Summary")
         for item in self.others:
             row_key = table.add_row(item.title, item.summary)
@@ -41,7 +49,7 @@ class OtherPanel(Widget):
             yield table
             yield detail
 
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+    def on_data_table_row_selected(self, event: ClickableDataTable.RowSelected) -> None:
         row_key = event.row_key
         item_id = self.row_key_to_id.get(row_key)
         if item_id is None:

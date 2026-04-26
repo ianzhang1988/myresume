@@ -1,11 +1,12 @@
 from textual.widget import Widget
-from textual.widgets import DataTable, Markdown
+from textual.widgets import Markdown, Static
 from textual.containers import Vertical
 from textual.widgets import ContentSwitcher
 from textual.app import ComposeResult
 from ..database import get_experiences
 from ..models import Experience
 from .detail_view import DetailView
+from .clickable_table import ClickableDataTable
 
 
 class ExperiencePanel(Widget):
@@ -17,7 +18,13 @@ class ExperiencePanel(Widget):
         border: solid $primary;
         padding: 0 1;
     }
-    ExperiencePanel DataTable {
+    ExperiencePanel Static#exp_hint {
+        height: auto;
+        color: $text-muted;
+        text-style: italic;
+        padding: 0 1 1 1;
+    }
+    ExperiencePanel ClickableDataTable {
         height: 1fr;
         border: none;
     }
@@ -35,7 +42,8 @@ class ExperiencePanel(Widget):
 
     def compose(self) -> ComposeResult:
         self.experiences = get_experiences()
-        table = DataTable(id="exp_table", cursor_type="row")
+        yield Static("单击行查看详情", id="exp_hint")
+        table = ClickableDataTable(id="exp_table", cursor_type="row")
         table.add_columns("Time", "Company", "Summary")
         for exp in self.experiences:
             row_key = table.add_row(exp.period, exp.company, exp.summary)
@@ -47,7 +55,7 @@ class ExperiencePanel(Widget):
             yield table
             yield detail
 
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+    def on_data_table_row_selected(self, event: ClickableDataTable.RowSelected) -> None:
         row_key = event.row_key
         exp_id = self.row_key_to_id.get(row_key)
         if exp_id is None:
