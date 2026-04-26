@@ -3,6 +3,17 @@ import markdown as md_lib
 from flask import Flask, render_template_string
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 
+
+def _split_name(contacts):
+    name = ""
+    others = []
+    for c in contacts:
+        if c.type == "Name":
+            name = c.value
+        else:
+            others.append(c)
+    return name, others
+
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "cv_data", "resume.db")
 
 app = Flask(__name__)
@@ -50,7 +61,7 @@ VIEW_TEMPLATE = """
 <body>
   <div class="container">
     <div class="card section-contact">
-      <h1>Resume</h1>
+      <h1>{{ name }}</h1>
       <div class="contact-bar">
         {% for c in contacts %}
           <span><strong>{{ c.type }}</strong>: {{ c.value }}</span>
@@ -63,13 +74,11 @@ VIEW_TEMPLATE = """
       <div class="intro-grid">
         {% if basic_html %}
         <div class="intro-col">
-          <h3>Basic</h3>
           {{ basic_html | safe }}
         </div>
         {% endif %}
         {% if skills_html %}
         <div class="intro-col">
-          <h3>Skills</h3>
           {{ skills_html | safe }}
         </div>
         {% endif %}
@@ -130,6 +139,7 @@ VIEW_TEMPLATE = """
 @app.route("/")
 def view():
     contacts = get_contacts()
+    name, contact_others = _split_name(contacts)
     intros = get_intros()
     experiences = get_experiences()
     others = get_other_infos()
@@ -151,7 +161,8 @@ def view():
 
     return render_template_string(
         VIEW_TEMPLATE,
-        contacts=contacts,
+        name=name,
+        contacts=contact_others,
         basic_html=basic_html,
         skills_html=skills_html,
         experiences=experiences,

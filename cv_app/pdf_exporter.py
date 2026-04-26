@@ -1,42 +1,63 @@
 import os
 import re
-import markdown as md_lib
 from fpdf import FPDF
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "fonts")
 
 
-def _clean_html_for_fpdf(html: str) -> str:
-    """Clean markdown-generated HTML to be fpdf2-compatible."""
-    # Replace code blocks with styled paragraphs
-    html = re.sub(
-        r'<pre><code>(.*?)</code></pre>',
-        r'<p><font face="Courier" size="9">\1</font></p>',
-        html,
-        flags=re.DOTALL,
-    )
-    # Replace inline code
-    html = re.sub(
-        r'<code>(.*?)</code>',
-        r'<font face="Courier" size="9">\1</font>',
-        html,
-    )
-    # Remove blockquotes wrappers (fpdf2 doesn't support them well)
-    html = html.replace("<blockquote>", '<p><font color="#555555">')
-    html = html.replace("</blockquote>", "</font></p>")
-    return html
+def _strip_inline_md(text: str) -> str:
+    """Remove markdown inline formatting markers for plain text output."""
+    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
+    text = re.sub(r"\*(.*?)\*", r"\1", text)
+    text = re.sub(r"`(.*?)`", r"\1", text)
+    text = re.sub(r"\[(.*?)\]\(.*?\)", r"\1", text)
+    return text
 
 
-def _render_markdown(md_text: str) -> str:
-    return _clean_html_for_fpdf(md_lib.markdown(md_text))
+class ResumePDF(FPDF):
+    def __init__(self):
+        super().__init__()
+        self.set_auto_page_break(auto=True, margin=15)
+        self.add_font("NotoSansSC", "", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
+        self.add_font("NotoSansSC", "B", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
+        self.add_font("NotoSansSC", "I", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
+        self.add_font("NotoSansSC", "BI", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
 
+    def draw_markdown(self, md_text: str, base_size: int = 10) -> None:
+        """Render markdown text using multi_cell with structural formatting only."""
+        lines = md_text.split("\n")
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                self.ln(2)
+                continue
 
-class _ResumePDF(FPDF):
-    def header(self):
-        self.set_font("NotoSansSC", "B", 16)
-        self.cell(0, 10, "Resume", align="C", new_x="LMARGIN", new_y="NEXT")
-        self.ln(2)
+            if stripped.startswith("# "):
+                text = _strip_inline_md(stripped[2:])
+                self.set_font("NotoSansSC", "B", base_size + 4)
+                self.multi_cell(0, 8, text)
+                self.ln(1)
+            elif stripped.startswith("## "):
+                text = _strip_inline_md(stripped[3:])
+                self.set_font("NotoSansSC", "B", base_size + 2)
+                self.multi_cell(0, 7, text)
+                self.ln(1)
+            elif stripped.startswith("### "):
+                text = _strip_inline_md(stripped[4:])
+                self.set_font("NotoSansSC", "B", base_size + 1)
+                self.multi_cell(0, 6, text)
+                self.ln(1)
+            elif stripped.startswith("- ") or stripped.startswith("* "):
+                text = _strip_inline_md(stripped[2:])
+                self.set_font("NotoSansSC", "", base_size)
+                self.set_x(self.l_margin + 5)
+                self.multi_cell(0, 5, "• " + text)
+            else:
+                text = _strip_inline_md(stripped)
+                self.set_font("NotoSansSC", "", base_size)
+                self.multi_cell(0, 5, text)
+                self.ln(1)
 
 
 def export_pdf(output_path: str, full_detail: bool = False) -> None:
@@ -45,84 +66,82 @@ def export_pdf(output_path: str, full_detail: bool = False) -> None:
     experiences = get_experiences()
     others = get_other_infos()
 
-    pdf = _ResumePDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
-
-    # Register fonts
-    pdf.add_font("NotoSansSC", "", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
-    pdf.add_font("NotoSansSC", "B", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
-    pdf.add_font("NotoSansSC", "I", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
-    pdf.add_font("NotoSansSC", "BI", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
-
+    pdf = ResumePDF()
     pdf.add_page()
-    pdf.set_font("NotoSansSC", "", 10)
 
-    # Contact
-    contact_parts = [f"{c.type}: {c.value}" for c in contacts]
-    contact_text = "  |  ".join(contact_parts)
+    # Extract name and other contacts
+    name = ""
+    contact_parts = []
+    for c in contacts:
+        if c.type == "Name":
+            name = c.value
+        else:
+            contact_parts.append(f"{c.type}: {c.value}")
+
+    # Name header
+    pdf.set_font("NotoSansSC", "B", 18)
+    pdf.cell(0, 10, name, align="C", new_x="LMARGIN", new_y="NEXT")
+
+    # Contacts
     pdf.set_font("NotoSansSC", "", 10)
-    pdf.cell(0, 6, contact_text, align="C", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(3)
+    pdf.cell(0, 6, "  |  ".join(contact_parts), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
 
     # Intro
-    basic_html = ""
-    skills_html = ""
+    basic_md = ""
+    skills_md = ""
     for intro in intros:
-        rendered = _render_markdown(intro.content)
         if intro.section_type == "basic":
-            basic_html = rendered
+            basic_md = intro.content
         elif intro.section_type == "skills":
-            skills_html = rendered
+            skills_md = intro.content
 
     pdf.set_font("NotoSansSC", "B", 12)
     pdf.cell(0, 8, "Introduction", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("NotoSansSC", "", 10)
+    pdf.ln(1)
 
-    if basic_html:
-        pdf.set_font("NotoSansSC", "B", 11)
-        pdf.cell(0, 6, "Basic", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("NotoSansSC", "", 10)
-        pdf.write_html(basic_html)
+    if basic_md:
+        pdf.draw_markdown(basic_md)
+        pdf.ln(2)
+    if skills_md:
+        pdf.draw_markdown(skills_md)
         pdf.ln(2)
 
-    if skills_html:
-        pdf.set_font("NotoSansSC", "B", 11)
-        pdf.cell(0, 6, "Skills", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("NotoSansSC", "", 10)
-        pdf.write_html(skills_html)
-        pdf.ln(2)
-
-    pdf.ln(4)
+    pdf.ln(3)
 
     # Experience
     pdf.set_font("NotoSansSC", "B", 12)
     pdf.cell(0, 8, "Work Experience", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
     for exp in experiences:
         pdf.set_font("NotoSansSC", "B", 10)
         pdf.cell(0, 6, f"{exp.period} — {exp.company}", new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("NotoSansSC", "", 10)
-        pdf.cell(0, 5, exp.summary, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 5, exp.summary)
+        pdf.ln(1)
         if full_detail:
-            detail = _render_markdown(exp.detail_markdown)
-            pdf.write_html(detail)
+            pdf.draw_markdown(exp.detail_markdown)
             pdf.ln(2)
-        pdf.ln(2)
+        pdf.ln(1)
 
     pdf.ln(2)
 
     # Other info
     pdf.set_font("NotoSansSC", "B", 12)
     pdf.cell(0, 8, "Other Information", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
     for item in others:
         pdf.set_font("NotoSansSC", "B", 10)
         pdf.cell(0, 6, item.title, new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("NotoSansSC", "", 10)
-        pdf.cell(0, 5, item.summary, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 5, item.summary)
+        pdf.ln(1)
         if full_detail:
-            detail = _render_markdown(item.detail_markdown)
-            pdf.write_html(detail)
+            pdf.draw_markdown(item.detail_markdown)
             pdf.ln(2)
-        pdf.ln(2)
+        pdf.ln(1)
 
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
     pdf.output(output_path)

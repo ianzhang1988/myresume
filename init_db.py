@@ -10,10 +10,10 @@ from cv_app.database import init_schema, get_connection
 
 SAMPLE_DATA = {
     "contact": [
-        ("Email", "example@email.com", 1),
-        ("Phone", "+86 138-0000-0000", 2),
-        ("GitHub", "github.com/example", 3),
-        ("Location", "Beijing, China", 4),
+        ("Name", "张三", 1),
+        ("Email", "example@email.com", 2),
+        ("Phone", "+86 138-0000-0000", 3),
+        ("GitHub", "github.com/example", 4),
     ],
     "intro": [
         ("basic", "# 自我介绍\n\n热爱技术的全栈工程师，拥有 5 年以上互联网产品开发经验。擅长系统架构设计、性能优化以及团队协作。持续关注云原生、AI 应用等前沿领域。", 1),
