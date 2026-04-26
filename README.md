@@ -46,6 +46,18 @@ python main.py
   - 中部：工作经历列表，点击条目查看详细 Markdown 说明，按 `← Back` 返回
   - 下部：其他信息列表，同样支持点击查看详情
 
+### Web 在线编辑
+
+```bash
+python main.py --edit
+# 默认在 http://127.0.0.1:5000 启动编辑器
+
+# 指定地址和端口
+python main.py --edit --host 0.0.0.0 --port 8080
+```
+
+浏览器打开后可直接增删改查所有简历数据，修改即时保存到 SQLite。
+
 ### 导出 PDF
 
 ```bash
