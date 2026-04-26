@@ -11,7 +11,7 @@ class ContactPanel(Widget):
     ContactPanel {
         layout: vertical;
         height: auto;
-        max-height: 5;
+        max-height: 7;
         padding: 0 1;
     }
     ContactPanel Static#name_text {
@@ -27,17 +27,27 @@ class ContactPanel(Widget):
         content-align: center middle;
         color: $text-muted;
     }
+    ContactPanel Static#website_text {
+        height: auto;
+        width: 1fr;
+        content-align: center middle;
+        color: $text-muted;
+    }
     """
 
     def compose(self) -> ComposeResult:
         contacts = get_contacts()
         name = ""
-        parts = []
+        main_parts = []
+        website = ""
         for c in contacts:
             if c.type == "Name":
                 name = c.value
+            elif c.type == "Website":
+                website = f"{c.type}: {c.value}"
             else:
-                parts.append(f"{c.type}: {c.value}")
-        contact_text = "  |  ".join(parts)
+                main_parts.append(f"{c.type}: {c.value}")
         yield Static(name, id="name_text")
-        yield Static(contact_text, id="contact_text")
+        yield Static("  |  ".join(main_parts), id="contact_text")
+        if website:
+            yield Static(website, id="website_text")
