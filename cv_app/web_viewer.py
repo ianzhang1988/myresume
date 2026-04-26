@@ -32,7 +32,7 @@ VIEW_TEMPLATE = """
     .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; padding: 24px; }
     .contact-bar { text-align: left; font-size: 14px; color: #555; margin-bottom: 4px; }
     .contact-bar span { margin: 0 10px; }
-    .website-bar { text-align: left; font-size: 13px; color: #666; margin-bottom: 8px; }
+    .website-bar { text-align: left; font-size: 13px; color: #666; margin-bottom: 8px; padding-left: 10px; }
     h1 { text-align: center; margin: 0 0 10px; font-size: 28px; color: #222; }
     h2 { font-size: 20px; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-top: 0; color: #222; }
     h3 { font-size: 16px; margin: 12px 0 6px; color: #333; }
