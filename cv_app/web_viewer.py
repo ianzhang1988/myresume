@@ -30,9 +30,9 @@ VIEW_TEMPLATE = """
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 0; background: #f0f2f5; color: #333; line-height: 1.6; }
     .container { max-width: 960px; margin: 0 auto; padding: 20px; }
     .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 20px; padding: 24px; }
-    .contact-bar { text-align: center; font-size: 14px; color: #555; margin-bottom: 4px; }
+    .contact-bar { text-align: left; font-size: 14px; color: #555; margin-bottom: 4px; }
     .contact-bar span { margin: 0 10px; }
-    .website-bar { text-align: center; font-size: 13px; color: #666; margin-bottom: 8px; }
+    .website-bar { text-align: left; font-size: 13px; color: #666; margin-bottom: 8px; }
     h1 { text-align: center; margin: 0 0 10px; font-size: 28px; color: #222; }
     h2 { font-size: 20px; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-top: 0; color: #222; }
     h3 { font-size: 16px; margin: 12px 0 6px; color: #333; }
@@ -147,7 +147,7 @@ def view():
     main_contacts = []
     website = None
     for c in contact_others:
-        if c.type == "Website":
+        if c.type == "访问本简历":
             website = c
         else:
             main_contacts.append(c)

@@ -24,13 +24,13 @@ class ContactPanel(Widget):
     ContactPanel Static#contact_text {
         height: auto;
         width: 1fr;
-        content-align: center middle;
+        content-align: left middle;
         color: $text-muted;
     }
     ContactPanel Static#website_text {
         height: auto;
         width: 1fr;
-        content-align: center middle;
+        content-align: left middle;
         color: $text-muted;
     }
     """
@@ -43,7 +43,7 @@ class ContactPanel(Widget):
         for c in contacts:
             if c.type == "Name":
                 name = c.value
-            elif c.type == "Website":
+            elif c.type == "访问本简历":
                 website = f"{c.type}: {c.value}"
             else:
                 main_parts.append(f"{c.type}: {c.value}")
