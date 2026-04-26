@@ -56,7 +56,6 @@ VIEW_TEMPLATE = """
     .section-intro { min-height: 120px; }
     .section-experience { min-height: 300px; }
     .section-other { min-height: 100px; }
-    .hint { font-size: 13px; color: #888; margin: 4px 0 12px; }
   </style>
 </head>
 <body>
@@ -91,7 +90,6 @@ VIEW_TEMPLATE = """
 
     <div class="card section-experience">
       <h2>Work Experience</h2>
-      <p class="hint">点击条目可展开查看详情</p>
       {% for exp in experiences %}
       <div class="item">
         <div class="item-header" onclick="toggleDetail('exp-{{ exp.id }}', this)">
@@ -107,7 +105,6 @@ VIEW_TEMPLATE = """
 
     <div class="card section-other">
       <h2>Other Information</h2>
-      <p class="hint">点击条目可展开查看详情</p>
       {% for item in others %}
       <div class="item">
         <div class="item-header" onclick="toggleDetail('other-{{ item.id }}', this)">
