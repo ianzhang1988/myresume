@@ -12,6 +12,19 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
+def _table_exists(cursor, table_name: str) -> bool:
+    cursor.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+        (table_name,),
+    )
+    return cursor.fetchone() is not None
+
+
+def _column_exists(cursor, table_name: str, column_name: str) -> bool:
+    cursor.execute(f"PRAGMA table_info({table_name})")
+    return any(row[1] == column_name for row in cursor.fetchall())
+
+
 def init_schema():
     conn = get_connection()
     cur = conn.cursor()
@@ -20,7 +33,8 @@ def init_schema():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             type TEXT NOT NULL,
             value TEXT NOT NULL,
-            sort_order INTEGER NOT NULL DEFAULT 0
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            category TEXT NOT NULL DEFAULT 'main' CHECK(category IN ('main', 'link'))
         );
         CREATE TABLE IF NOT EXISTS intro (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,14 +58,19 @@ def init_schema():
             sort_order INTEGER NOT NULL DEFAULT 0
         );
     """)
-    conn.commit()
+
+    # Migrate existing contact table: add category column if missing
+    if _table_exists(cur, "contact") and not _column_exists(cur, "contact", "category"):
+        cur.execute("ALTER TABLE contact ADD COLUMN category TEXT NOT NULL DEFAULT 'main'")
+        conn.commit()
+
     conn.close()
 
 
 def get_contacts() -> List[Contact]:
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute("SELECT id, type, value, sort_order FROM contact ORDER BY sort_order, id")
+    cur.execute("SELECT id, type, value, sort_order, category FROM contact ORDER BY sort_order, id")
     rows = cur.fetchall()
     conn.close()
     return [Contact(**dict(r)) for r in rows]

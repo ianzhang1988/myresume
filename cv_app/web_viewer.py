@@ -144,7 +144,7 @@ def view():
     main_contacts = []
     website = None
     for c in contact_others:
-        if c.type == "访问简历查看详情":
+        if getattr(c, "category", "main") == "link":
             website = c
         else:
             main_contacts.append(c)

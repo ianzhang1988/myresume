@@ -8,6 +8,7 @@ class Contact:
     type: str
     value: str
     sort_order: int
+    category: str = "main"  # 'main' or 'link'
 
 
 @dataclass

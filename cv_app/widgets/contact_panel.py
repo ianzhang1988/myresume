@@ -43,7 +43,7 @@ class ContactPanel(Widget):
         for c in contacts:
             if c.type == "Name":
                 name = c.value
-            elif c.type == "访问简历查看详情":
+            elif c.category == "link":
                 website = f"{c.type}: {c.value}"
             else:
                 main_parts.append(f"{c.type}: {c.value}")

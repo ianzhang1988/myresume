@@ -9,9 +9,9 @@ app.secret_key = "cv-web-editor-secret-key"
 
 TABLE_SCHEMAS = {
     "contact": {
-        "columns": ["id", "type", "value", "sort_order"],
-        "labels": ["ID", "类型", "值", "排序"],
-        "types": {"id": "hidden", "type": "text", "value": "text", "sort_order": "number"},
+        "columns": ["id", "type", "value", "sort_order", "category"],
+        "labels": ["ID", "类型", "值", "排序", "展示方式(main/link)"],
+        "types": {"id": "hidden", "type": "text", "value": "text", "sort_order": "number", "category": "text"},
     },
     "intro": {
         "columns": ["id", "section_type", "content", "sort_order"],

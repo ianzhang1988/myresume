@@ -213,7 +213,7 @@ def _prepare_html(full_detail: bool = False) -> str:
     for c in contacts:
         if c.type == "Name":
             name = c.value
-        elif c.type == "访问简历查看详情":
+        elif getattr(c, "category", "main") == "link":
             website = c
         else:
             main_contacts.append(c)
