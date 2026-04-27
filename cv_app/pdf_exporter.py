@@ -58,6 +58,11 @@ PDF_TEMPLATE = """<!doctype html>
       color: #555;
       margin-bottom: 2pt;
     }
+    .website-bar {
+      font-size: 9.5pt;
+      color: #555;
+      margin-bottom: 2pt;
+    }
     .intro-table {
       width: 100%;
       border-collapse: collapse;
@@ -140,6 +145,9 @@ PDF_TEMPLATE = """<!doctype html>
     {% endfor %}
   </div>
   {% endif %}
+  {% if website %}
+  <div class="website-bar"><strong>{{ website.type }}</strong>: {{ website.value }}</div>
+  {% endif %}
 
   {% if basic_html or skills_html %}
   <h2>Introduction</h2>
@@ -201,9 +209,12 @@ def _prepare_html(full_detail: bool = False) -> str:
     # Split contacts
     name = ""
     main_contacts = []
+    website = None
     for c in contacts:
         if c.type == "Name":
             name = c.value
+        elif c.type == "访问本简历":
+            website = c
         else:
             main_contacts.append(c)
 
@@ -231,7 +242,7 @@ def _prepare_html(full_detail: bool = False) -> str:
     return template.render(
         name=name,
         main_contacts=main_contacts,
-
+        website=website,
         basic_html=basic_html,
         skills_html=skills_html,
         experiences=experiences,
