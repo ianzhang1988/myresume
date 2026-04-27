@@ -1,4 +1,5 @@
 textual
 markdown
-fpdf2
 flask
+pymupdf
+jinja2

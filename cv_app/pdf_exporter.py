@@ -1,152 +1,268 @@
 import os
-import re
-from fpdf import FPDF
+import markdown as md_lib
+import fitz
+from jinja2 import Template
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 
-FONT_DIR = os.path.join(os.path.dirname(__file__), "fonts")
+
+PDF_TEMPLATE = """<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Resume</title>
+  <style>
+    body {
+      font-family: "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei",
+                   "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.55;
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+    .resume-name {
+      font-size: 22pt;
+      text-align: center;
+      margin: 0 0 8pt;
+      color: #222;
+      font-weight: 600;
+    }
+    h1 {
+      font-size: 13pt;
+      margin: 10pt 0 5pt;
+      color: #222;
+      font-weight: 600;
+    }
+    h2 {
+      font-size: 12pt;
+      border-bottom: 1pt solid #ddd;
+      padding-bottom: 3pt;
+      margin: 10pt 0 5pt;
+      color: #333;
+      font-weight: 600;
+    }
+    h3 {
+      font-size: 11pt;
+      margin: 8pt 0 4pt;
+      color: #444;
+      font-weight: 600;
+    }
+    h4 {
+      font-size: 10.5pt;
+      margin: 6pt 0 3pt;
+      color: #555;
+      font-weight: 600;
+    }
+    .contact-bar {
+      font-size: 9.5pt;
+      color: #555;
+      margin-bottom: 2pt;
+    }
+    .website-bar {
+      font-size: 9pt;
+      color: #666;
+      margin-bottom: 6pt;
+    }
+    .intro-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .intro-table td {
+      vertical-align: top;
+      width: 50%;
+      padding-right: 14pt;
+    }
+    .item {
+      margin-bottom: 10pt;
+      padding-bottom: 8pt;
+      border-bottom: 0.5pt solid #eee;
+    }
+    .item:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+    .item-header {
+      font-weight: 600;
+      font-size: 10.5pt;
+      color: #222;
+    }
+    .item-summary {
+      font-size: 10pt;
+      color: #666;
+      margin-top: 2pt;
+    }
+    .item-detail {
+      font-size: 10pt;
+      color: #444;
+      margin-top: 6pt;
+      padding: 6pt 8pt;
+      background: #f7f8fa;
+      border-radius: 3pt;
+    }
+    ul, ol {
+      margin: 4pt 0;
+      padding-left: 18pt;
+    }
+    li {
+      margin-bottom: 2pt;
+    }
+    p {
+      margin: 4pt 0;
+    }
+    code {
+      background: #f0f0f0;
+      padding: 1pt 3pt;
+      border-radius: 2pt;
+      font-family: Consolas, "Liberation Mono", monospace;
+      font-size: 9.5pt;
+    }
+    pre {
+      background: #f4f4f4;
+      padding: 6pt;
+      border-radius: 3pt;
+      overflow-x: auto;
+      font-size: 9pt;
+    }
+    blockquote {
+      margin: 6pt 0;
+      padding-left: 10pt;
+      border-left: 3pt solid #ddd;
+      color: #666;
+    }
+    a {
+      color: #333;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="resume-name">{{ name }}</div>
+  {% if main_contacts %}
+  <div class="contact-bar">
+    {% for c in main_contacts %}
+      <strong>{{ c.type }}</strong>: {{ c.value }}{% if not loop.last %} | {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if website %}
+  <div class="website-bar"><strong>{{ website.type }}</strong>: {{ website.value }}</div>
+  {% endif %}
+
+  {% if basic_html or skills_html %}
+  <h2>Introduction</h2>
+  <table class="intro-table"><tr>
+    {% if basic_html %}<td>{{ basic_html | safe }}</td>{% endif %}
+    {% if skills_html %}<td>{{ skills_html | safe }}</td>{% endif %}
+  </tr></table>
+  {% endif %}
+
+  {% if experiences %}
+  <h2>Work Experience</h2>
+  {% for exp in experiences %}
+  <div class="item">
+    <div class="item-header">{{ exp.period }} — {{ exp.company }}</div>
+    <div class="item-summary">{{ exp.summary }}</div>
+    {% if full_detail %}
+    <div class="item-detail">{{ exp.detail_html | safe }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if others %}
+  <h2>Other Information</h2>
+  {% for item in others %}
+  <div class="item">
+    <div class="item-header">{{ item.title }}</div>
+    <div class="item-summary">{{ item.summary }}</div>
+    {% if full_detail %}
+    <div class="item-detail">{{ item.detail_html | safe }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+</body>
+</html>
+"""
 
 
-def _strip_inline_md(text: str) -> str:
-    """Remove markdown inline formatting markers for plain text output."""
-    text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
-    text = re.sub(r"\*(.*?)\*", r"\1", text)
-    text = re.sub(r"`(.*?)`", r"\1", text)
-    text = re.sub(r"\[(.*?)\]\(.*?\)", r"\1", text)
-    return text
+def _strip_duplicate_heading(detail_markdown: str, title: str) -> str:
+    """Remove the first markdown heading if it exactly matches the title."""
+    lines = detail_markdown.split("\n")
+    if not lines:
+        return detail_markdown
+    first = lines[0].strip()
+    for prefix in ("# ", "## ", "### "):
+        if first == prefix + title:
+            return "\n".join(lines[1:]).strip()
+    return detail_markdown
 
 
-class ResumePDF(FPDF):
-    def __init__(self):
-        super().__init__()
-        self.set_auto_page_break(auto=True, margin=15)
-        self.add_font("NotoSansSC", "", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
-        self.add_font("NotoSansSC", "B", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
-        self.add_font("NotoSansSC", "I", os.path.join(FONT_DIR, "NotoSansSC-Regular.otf"))
-        self.add_font("NotoSansSC", "BI", os.path.join(FONT_DIR, "NotoSansSC-Bold.otf"))
-
-    def draw_markdown(self, md_text: str, base_size: int = 10) -> None:
-        """Render markdown text using multi_cell with structural formatting only."""
-        lines = md_text.split("\n")
-        for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                self.ln(2)
-                continue
-
-            if stripped.startswith("# "):
-                text = _strip_inline_md(stripped[2:])
-                self.set_font("NotoSansSC", "B", base_size + 4)
-                self.multi_cell(0, 8, text)
-                self.ln(1)
-            elif stripped.startswith("## "):
-                text = _strip_inline_md(stripped[3:])
-                self.set_font("NotoSansSC", "B", base_size + 2)
-                self.multi_cell(0, 7, text)
-                self.ln(1)
-            elif stripped.startswith("### "):
-                text = _strip_inline_md(stripped[4:])
-                self.set_font("NotoSansSC", "B", base_size + 1)
-                self.multi_cell(0, 6, text)
-                self.ln(1)
-            elif stripped.startswith("- ") or stripped.startswith("* "):
-                text = _strip_inline_md(stripped[2:])
-                self.set_font("NotoSansSC", "", base_size)
-                self.set_x(self.l_margin + 5)
-                self.multi_cell(0, 5, "• " + text)
-            else:
-                text = _strip_inline_md(stripped)
-                self.set_font("NotoSansSC", "", base_size)
-                self.multi_cell(0, 5, text)
-                self.ln(1)
-
-
-def export_pdf(output_path: str, full_detail: bool = False) -> None:
+def _prepare_html(full_detail: bool = False) -> str:
+    """Fetch resume data, render markdown to HTML, and return the complete HTML string."""
     contacts = get_contacts()
     intros = get_intros()
     experiences = get_experiences()
     others = get_other_infos()
 
-    pdf = ResumePDF()
-    pdf.add_page()
-
-    # Extract name and other contacts
+    # Split contacts
     name = ""
-    main_parts = []
-    website = ""
+    main_contacts = []
+    website = None
     for c in contacts:
         if c.type == "Name":
             name = c.value
         elif c.type == "访问本简历":
-            website = f"{c.type}: {c.value}"
+            website = c
         else:
-            main_parts.append(f"{c.type}: {c.value}")
+            main_contacts.append(c)
 
-    # Name header
-    pdf.set_font("NotoSansSC", "B", 18)
-    pdf.cell(0, 10, name, align="C", new_x="LMARGIN", new_y="NEXT")
-
-    # Contacts (left aligned)
-    pdf.set_font("NotoSansSC", "", 10)
-    pdf.cell(0, 6, "  |  ".join(main_parts), align="L", new_x="LMARGIN", new_y="NEXT")
-    if website:
-        pdf.cell(0, 6, website, align="L", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(4)
-
-    # Intro
-    basic_md = ""
-    skills_md = ""
+    # Render intros
+    basic_html = ""
+    skills_html = ""
     for intro in intros:
+        rendered = md_lib.markdown(intro.content)
         if intro.section_type == "basic":
-            basic_md = intro.content
+            basic_html = rendered
         elif intro.section_type == "skills":
-            skills_md = intro.content
+            skills_html = rendered
 
-    pdf.set_font("NotoSansSC", "B", 12)
-    pdf.cell(0, 8, "Introduction", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(1)
-
-    if basic_md:
-        pdf.draw_markdown(basic_md)
-        pdf.ln(2)
-    if skills_md:
-        pdf.draw_markdown(skills_md)
-        pdf.ln(2)
-
-    pdf.ln(3)
-
-    # Experience
-    pdf.set_font("NotoSansSC", "B", 12)
-    pdf.cell(0, 8, "Work Experience", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(1)
-
+    # Render experience details (deduplicate title heading)
     for exp in experiences:
-        pdf.set_font("NotoSansSC", "B", 10)
-        pdf.cell(0, 6, f"{exp.period} — {exp.company}", new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("NotoSansSC", "", 10)
-        pdf.multi_cell(0, 5, exp.summary)
-        pdf.ln(1)
-        if full_detail:
-            pdf.draw_markdown(exp.detail_markdown)
-            pdf.ln(2)
-        pdf.ln(1)
+        clean_md = _strip_duplicate_heading(exp.detail_markdown, exp.company)
+        exp.detail_html = md_lib.markdown(clean_md)
 
-    pdf.ln(2)
-
-    # Other info
-    pdf.set_font("NotoSansSC", "B", 12)
-    pdf.cell(0, 8, "Other Information", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(1)
-
+    # Render other info details (deduplicate title heading)
     for item in others:
-        pdf.set_font("NotoSansSC", "B", 10)
-        pdf.cell(0, 6, item.title, new_x="LMARGIN", new_y="NEXT")
-        pdf.set_font("NotoSansSC", "", 10)
-        pdf.multi_cell(0, 5, item.summary)
-        pdf.ln(1)
-        if full_detail:
-            pdf.draw_markdown(item.detail_markdown)
-            pdf.ln(2)
-        pdf.ln(1)
+        clean_md = _strip_duplicate_heading(item.detail_markdown, item.title)
+        item.detail_html = md_lib.markdown(clean_md)
 
-    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
-    pdf.output(output_path)
+    template = Template(PDF_TEMPLATE)
+    return template.render(
+        name=name,
+        main_contacts=main_contacts,
+        website=website,
+        basic_html=basic_html,
+        skills_html=skills_html,
+        experiences=experiences,
+        others=others,
+        full_detail=full_detail,
+    )
+
+
+def export_pdf(output_path: str, full_detail: bool = False) -> None:
+    """Export resume to PDF using PyMuPDF Story API."""
+    html = _prepare_html(full_detail=full_detail)
+
+    story = fitz.Story(html=html)
+    writer = fitz.DocumentWriter(output_path)
+
+    mediabox = fitz.paper_rect("a4")
+    where = mediabox + (36, 36, -36, -36)
+
+    def rectfn(rect_num, filled):
+        return mediabox, where, fitz.Matrix(1, 1)
+
+    story.write(writer, rectfn)
+    writer.close()
