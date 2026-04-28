@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,8 +20,9 @@ def main():
     parser.add_argument("--full-detail", action="store_true", help="Include full detail content in PDF export")
     parser.add_argument("--web", action="store_true", help="Launch read-only web viewer")
     parser.add_argument("--edit", action="store_true", help="Launch web editor to edit resume data")
+    parser.add_argument("--tui-web", action="store_true", help="Serve TUI app in browser via textual serve")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Web server host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=None, help="Web server port (viewer default: 8080, editor default: 5000)")
+    parser.add_argument("--port", type=int, default=None, help="Web server port (viewer/tui-web default: 8080, editor default: 5000)")
     args = parser.parse_args()
 
     if args.pdf:
@@ -34,6 +36,20 @@ def main():
         port = args.port if args.port is not None else 8080
         print(f"Starting web viewer at http://{args.host}:{port}")
         run_viewer(host=args.host, port=port)
+    elif args.tui_web:
+        port = args.port if args.port is not None else 8080
+        script_path = os.path.abspath(__file__)
+        from textual_serve.server import Server
+        server = Server(
+            command=f"{sys.executable} {script_path}",
+            host=args.host,
+            port=port,
+        )
+        print(f"Serving TUI on http://{args.host}:{port}")
+        try:
+            server.serve()
+        except KeyboardInterrupt:
+            pass
     else:
         app = CVApp()
         app.run()

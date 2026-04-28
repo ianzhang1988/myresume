@@ -45,6 +45,8 @@ class ContactPanel(Widget):
                 name = c.value
             elif c.category == "link":
                 website = f"{c.type}: {c.value}"
+            elif c.type == "Phone":
+                continue
             else:
                 main_parts.append(f"{c.type}: {c.value}")
         yield Static(name, id="name_text")
