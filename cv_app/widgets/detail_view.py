@@ -1,5 +1,5 @@
 from textual.widgets import Button, Markdown
-from textual.containers import Vertical
+from textual.containers import VerticalScroll
 from textual.app import ComposeResult
 from textual.widget import Widget
 from textual.message import Message
@@ -17,8 +17,12 @@ class DetailView(Widget):
         width: auto;
         margin: 0 0 1 0;
     }
-    DetailView Markdown {
+    DetailView VerticalScroll {
         height: 1fr;
+        border: none;
+    }
+    DetailView Markdown {
+        height: auto;
         border: none;
         padding: 0;
     }
@@ -30,7 +34,8 @@ class DetailView(Widget):
 
     def compose(self) -> ComposeResult:
         yield Button("← Back", id="back_button", variant="primary")
-        yield Markdown(self.markdown_content, id="detail_markdown")
+        with VerticalScroll():
+            yield Markdown(self.markdown_content, id="detail_markdown")
 
     def update_content(self, markdown_content: str):
         self.markdown_content = markdown_content
