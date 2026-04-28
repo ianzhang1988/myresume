@@ -28,6 +28,9 @@ class ExperiencePanel(Widget):
         height: 1fr;
         border: none;
     }
+    ExperiencePanel ContentSwitcher {
+        height: 1fr;
+    }
     ExperiencePanel Markdown {
         height: 1fr;
         border: none;

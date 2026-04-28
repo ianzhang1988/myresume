@@ -23,6 +23,9 @@ class OtherPanel(Widget):
         text-style: italic;
         padding: 0 1 1 1;
     }
+    OtherPanel ContentSwitcher {
+        height: 1fr;
+    }
     OtherPanel ClickableDataTable {
         height: 1fr;
         border: none;

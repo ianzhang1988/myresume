@@ -18,6 +18,7 @@ class DetailView(Widget):
         margin: 0 0 1 0;
     }
     DetailView VerticalScroll {
+        width: 1fr;
         height: 1fr;
         border: none;
     }
