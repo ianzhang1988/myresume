@@ -1,5 +1,5 @@
 from textual.widget import Widget
-from textual.widgets import Markdown, Static
+from textual.widgets import Markdown
 from textual.containers import Vertical
 from textual.widgets import ContentSwitcher
 from textual.app import ComposeResult
@@ -17,12 +17,6 @@ class ExperiencePanel(Widget):
         height: 1fr;
         border: solid $primary;
         padding: 0 1;
-    }
-    ExperiencePanel Static#exp_hint {
-        height: auto;
-        color: $text-muted;
-        text-style: italic;
-        padding: 0 1 1 1;
     }
     ExperiencePanel ClickableDataTable {
         height: 1fr;
@@ -45,7 +39,6 @@ class ExperiencePanel(Widget):
 
     def compose(self) -> ComposeResult:
         self.experiences = get_experiences()
-        yield Static("单击行查看详情", id="exp_hint")
         table = ClickableDataTable(id="exp_table", cursor_type="row")
         table.add_columns("Time", "Company", "Summary")
         for exp in self.experiences:
@@ -67,7 +60,7 @@ class ExperiencePanel(Widget):
         if exp is None:
             return
         detail = self.query_one("#exp_detail", DetailView)
-        detail.update_content(exp.detail_markdown)
+        detail.update_content(title=exp.company, detail_markdown=exp.detail_markdown, summary=exp.summary)
         switcher = self.query_one("#exp_switcher", ContentSwitcher)
         switcher.current = "exp_detail"
 

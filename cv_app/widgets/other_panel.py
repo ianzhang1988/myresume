@@ -1,5 +1,4 @@
 from textual.widget import Widget
-from textual.widgets import Static
 from textual.widgets import ContentSwitcher
 from textual.app import ComposeResult
 from ..database import get_other_infos
@@ -17,12 +16,6 @@ class OtherPanel(Widget):
         border: solid $primary;
         padding: 0 1;
     }
-    OtherPanel Static#other_hint {
-        height: auto;
-        color: $text-muted;
-        text-style: italic;
-        padding: 0 1 1 1;
-    }
     OtherPanel ContentSwitcher {
         height: 1fr;
     }
@@ -39,7 +32,6 @@ class OtherPanel(Widget):
 
     def compose(self) -> ComposeResult:
         self.others = get_other_infos()
-        yield Static("单击行查看详情", id="other_hint")
         table = ClickableDataTable(id="other_table", cursor_type="row")
         table.add_columns("Title", "Summary")
         for item in self.others:
@@ -61,7 +53,7 @@ class OtherPanel(Widget):
         if item is None:
             return
         detail = self.query_one("#other_detail", DetailView)
-        detail.update_content(item.detail_markdown)
+        detail.update_content(title=item.title, detail_markdown=item.detail_markdown, summary=item.summary)
         switcher = self.query_one("#other_switcher", ContentSwitcher)
         switcher.current = "other_detail"
 

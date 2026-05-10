@@ -14,7 +14,7 @@ class CVApp(App):
         layout: vertical;
     }
     #section1 {
-        height: 1fr;
+        height: 2fr;
         layout: vertical;
     }
     #section2 {

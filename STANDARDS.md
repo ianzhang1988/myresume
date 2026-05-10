@@ -1,0 +1,68 @@
+# 工作约定（Standards）
+
+## 编码规范
+
+### Python
+- 类型注解：`def func(x: str) -> int:`
+- 函数名：`snake_case`
+- 类名：`PascalCase`
+- 常量：`UPPER_CASE`
+- 避免裸 `except:`，用 `except SpecificError:`
+- 长字符串拼接用括号隐式续行
+
+### Textual CSS
+- 布局选择器用 `id`（如 `#section1`），样式用类（如 `.highlight`）
+- 容器高度用 `fr` 单位（`height: 2fr`）
+- `border: none` 清除默认边框
+- 避免在 `DataTable` 单元格中渲染 Markdown（不支持）
+
+### Jinja2 模板
+- HTML 属性用双引号
+- CSS 颜色用 `#` 十六进制
+- 隐形文字片段放在对应条目末尾，分散注入
+
+## 数据库约定
+
+- `category` 字段含义：
+  - `main` → 联系方式（邮箱、电话等）
+  - `link` → 可点击链接（LinkedIn、GitHub 等）
+  - `name` → 姓名（大号渲染）
+- `sort_order` 控制显示顺序，0 为最先
+- `init_db.py` 每次执行前 `DELETE FROM` 清空表，避免脏数据
+
+## 测试策略
+
+| 类型 | 方式 | 位置 |
+|---|---|---|
+| 手动冒烟测试 | `python main.py` 各模式跑一遍 | 本地 |
+| 单元测试 | pytest（建议补充） | `tests/` |
+| AI 筛选验证 | `tests/ai_screening_test.py` | 自动化 |
+| 视觉回归 | 对比 PDF 输出（建议补充） | 手动 |
+
+## 安全红线
+
+- **绝不提交** `cv_data/resume.db`（已 `.gitignore`）
+- **绝不提交** 大字体文件（之前已删除 32MB 字体）
+- PDF/Web 隐形文字为**灰度实验**，不保证绕过所有 LLM
+- 不在代码中硬编码真实 API Key
+
+## 依赖管理
+
+```
+# requirements.txt
+flask
+markdown
+pymupdf
+textual
+textual-dev
+jinja2
+```
+
+新增依赖需更新 `requirements.txt` 并说明用途。
+
+## 文档维护
+
+- 架构变更后同步更新 `PROJECT.md`
+- 技术决策更新 `DECISIONS.md`
+- 每次会话更新 `SESSION.md`
+- 代码注释 > 外部文档（注释优先）

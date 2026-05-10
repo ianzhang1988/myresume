@@ -1,70 +1,99 @@
 # CV Textual Viewer
 
-基于 Python Textual 的简历展示工具，支持在线 TUI 浏览与 PDF 导出。数据与程序完全解耦，简历数据存放在 SQLite 中。
+基于 Python 的简历展示与编辑工具，支持**四端输出**。数据与程序完全解耦，简历数据存放在 SQLite 中，换数据只需编辑数据库。
+
+## 技术栈
+
+Python 3.13, Textual 8.2.4, Flask, PyMuPDF, markdown, SQLite3, Jinja2
 
 ## 项目结构
 
 ```
 CV/
 ├── cv_app/               # 主程序包
-│   ├── app.py            # Textual 主应用
-│   ├── database.py       # SQLite 数据访问层
-│   ├── models.py         # 数据模型
-│   ├── pdf_exporter.py   # PDF 导出器
-│   ├── fonts/            # PDF 中文字体
+│   ├── app.py            # Textual 主应用 + CSS 布局
+│   ├── database.py       # SQLite schema + DAO
+│   ├── models.py         # 数据模型 (dataclass)
+│   ├── pdf_exporter.py   # PDF 导出器 (PyMuPDF Story API)
+│   ├── web_editor.py     # Flask CRUD 编辑器
+│   ├── web_viewer.py     # Flask 只读查看器
 │   └── widgets/          # UI 组件
-├── cv_data/              # 数据库目录
-├── init_db.py            # 初始化示例数据
+│       ├── contact_panel.py
+│       ├── intro_panel.py
+│       ├── experience_panel.py
+│       ├── other_panel.py
+│       ├── detail_view.py
+│       └── clickable_table.py
+├── cv_data/              # 数据库目录 (gitignored)
+│   └── resume.db
+├── tests/
+│   └── ai_screening_test.py
+├── PROJECT.md            # 项目总览
+├── STANDARDS.md          # 工作约定
+├── PROGRESS.md           # 进度看板
+├── DECISIONS.md          # 决策日志
+├── SESSION.md            # 当前会话状态
+├── init_db.py            # 初始化 + seed 数据
 ├── main.py               # CLI 入口
 └── requirements.txt
 ```
 
-## 安装依赖
+## 快速开始
 
 ```bash
+# 1. 安装依赖
 pip install -r requirements.txt
-```
 
-## 初始化数据
-
-```bash
+# 2. 初始化数据库
 python init_db.py
-```
 
-数据库将创建在 `cv_data/resume.db`，并填充示例数据。你可以直接修改 `init_db.py` 或连接数据库编辑内容。
+# 3. 各模式启动
+python main.py                          # TUI 浏览
+python main.py --tui-web                # TUI 浏览器模式
+python main.py --web --port 8080        # Web 只读浏览
+python main.py --edit --port 5000       # Web 在线编辑
+python main.py --pdf resume.pdf         # 导出 PDF（简述版）
+python main.py --pdf resume.pdf --full-detail  # 导出 PDF（完整版）
+```
 
 ## 使用方式
 
-### 在线浏览（TUI）
+### TUI 浏览
 
 ```bash
 python main.py
 ```
 
-- 界面分为三部分，占比 **1:2:1**
-  - 上部：联系方式 + 基础介绍/技能介绍（左右分栏）
-  - 中部：工作经历列表，点击条目查看详细 Markdown 说明，按 `← Back` 返回
-  - 下部：其他信息列表，同样支持点击查看详情
+- 界面分为三部分，垂直占比 **2:2:1**
+  - 上部（2fr）：联系方式 + 基础介绍/技能介绍（左右分栏）
+  - 中部（2fr）：工作经历列表，单击条目查看详细 Markdown，按 `← Back` 返回
+  - 下部（1fr）：其他信息列表，同样支持点击查看详情
 
-### Web 在线浏览
+### TUI 浏览器模式
+
+```bash
+python main.py --tui-web --port 8000
+```
+
+通过浏览器访问 TUI 界面（`textual serve` 通过 WebSocket 推送终端画面），适合远程演示。
+
+### Web 只读浏览
 
 ```bash
 python main.py --web
-# 默认在 http://127.0.0.1:8080 启动只读浏览页面
+# 默认 http://127.0.0.1:8080
 
-# 指定地址和端口
 python main.py --web --host 0.0.0.0 --port 9000
 ```
 
-浏览器中以网页形式展示简历，布局与 TUI 一致（1:2:1），点击工作经历/其他信息条目可展开查看详细 Markdown 内容。
+浏览器中以网页形式展示简历，点击工作经历/其他信息条目可展开查看详细 Markdown 内容。
 
 ### Web 在线编辑
 
 ```bash
 python main.py --edit
-# 默认在 http://127.0.0.1:5000 启动编辑器
+# 默认 http://127.0.0.1:5000
 
-# 指定地址和端口
 python main.py --edit --host 0.0.0.0 --port 8080
 ```
 
@@ -73,18 +102,28 @@ python main.py --edit --host 0.0.0.0 --port 8080
 ### 导出 PDF
 
 ```bash
-# 默认导出：只包含联系方式、简介、列表主题与简述
+# 默认导出：联系方式 + 简介 + 列表主题与简述
 python main.py --pdf resume.pdf
 
 # 完整导出：同时包含所有详细 Markdown 内容
 python main.py --pdf resume.pdf --full-detail
 ```
 
+使用 PyMuPDF Story API 将 HTML 渲染为 A4 PDF，中文支持完善。
+
 ## 数据表说明
 
 | 表名 | 说明 |
 |------|------|
-| `contact` | 联系方式（邮箱、电话、GitHub 等） |
-| `intro` | 简介（`basic` 基础介绍 / `skills` 技能介绍） |
+| `contact` | 联系方式（邮箱、电话、GitHub 等），含 `category` 字段控制渲染方式：`main`（联系方式）、`link`（可点击链接）、`name`（姓名高亮） |
+| `intro` | 简介（`basic` 基础介绍 / `skills` 技能介绍），支持 Markdown |
 | `experience` | 工作经历（时间、公司、简述、详细 Markdown） |
 | `other_info` | 其他信息（标题、简述、详细 Markdown） |
+
+## 更多文档
+
+- [PROJECT.md](PROJECT.md) — 项目总览与架构
+- [STANDARDS.md](STANDARDS.md) — 编码规范与工作约定
+- [PROGRESS.md](PROGRESS.md) — 当前进度与 TODO
+- [DECISIONS.md](DECISIONS.md) — 关键架构决策记录
+- [SESSION.md](SESSION.md) — 当前会话上下文

@@ -1,5 +1,5 @@
-from textual.widgets import Button, Markdown
-from textual.containers import VerticalScroll
+from textual.widgets import Button, Markdown, Static
+from textual.containers import VerticalScroll, Horizontal
 from textual.app import ComposeResult
 from textual.widget import Widget
 from textual.message import Message
@@ -10,12 +10,20 @@ class DetailView(Widget):
 
     DEFAULT_CSS = """
     DetailView {
-        layout: vertical;
+        layout: horizontal;
         height: 1fr;
     }
     DetailView Button {
         width: auto;
-        margin: 0 0 1 0;
+        height: auto;
+        margin: 0 1 0 0;
+        min-width: 3;
+    }
+    DetailView Static#detail_title {
+        height: auto;
+        width: 1fr;
+        text-style: bold;
+        margin-bottom: 1;
     }
     DetailView VerticalScroll {
         width: 1fr;
@@ -27,24 +35,49 @@ class DetailView(Widget):
         border: none;
         padding: 0;
     }
+    DetailView Markdown#summary_markdown {
+        margin-bottom: 1;
+    }
     """
 
-    def __init__(self, markdown_content: str = "", **kwargs):
+    def __init__(self, title: str = "", summary: str = "", detail_markdown: str = "", **kwargs):
         super().__init__(**kwargs)
-        self.markdown_content = markdown_content
+        self.title = title
+        self.summary = summary
+        self.detail_markdown = detail_markdown
 
     def compose(self) -> ComposeResult:
-        yield Button("← Back", id="back_button", variant="primary")
+        yield Button("←", id="back_button", variant="primary")
         with VerticalScroll():
-            yield Markdown(self.markdown_content, id="detail_markdown")
+            yield Static(self.title, id="detail_title")
+            yield Markdown(self.summary, id="summary_markdown")
+            yield Markdown(self.detail_markdown, id="detail_markdown")
 
-    def update_content(self, markdown_content: str):
-        self.markdown_content = markdown_content
-        markdown = self.query_one("#detail_markdown", Markdown)
-        markdown.update(markdown_content)
+    def update_content(self, title: str = "", detail_markdown: str = "", summary: str = ""):
+        self.title = title
+        self.summary = summary
+        self.detail_markdown = detail_markdown
+        title_widget = self.query_one("#detail_title", Static)
+        summary_widget = self.query_one("#summary_markdown", Markdown)
+        detail_widget = self.query_one("#detail_markdown", Markdown)
+        title_widget.update(title)
+        summary_widget.update(summary)
+        detail_widget.update(detail_markdown)
+        if summary:
+            summary_widget.display = True
+        else:
+            summary_widget.display = False
+        if title:
+            title_widget.display = True
+        else:
+            title_widget.display = False
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "back_button":
+            self.post_message(self.BackPressed())
+
+    def on_key(self, event) -> None:
+        if event.key == "escape":
             self.post_message(self.BackPressed())
 
     class BackPressed(Message):
