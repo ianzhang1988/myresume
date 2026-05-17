@@ -4,3 +4,4 @@ flask
 pymupdf
 jinja2
 textual-dev
+pytest

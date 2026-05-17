@@ -1,0 +1,74 @@
+"""Tests for cv_app.pdf_exporter."""
+
+import pytest
+from cv_app.pdf_exporter import _prepare_html, _strip_duplicate_heading
+
+
+class TestStripDuplicateHeading:
+    def test_removes_matching_h1(self):
+        md = "# TestCorp\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == "Some content"
+
+    def test_removes_matching_h2(self):
+        md = "## TestCorp\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == "Some content"
+
+    def test_removes_matching_h3(self):
+        md = "### TestCorp\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == "Some content"
+
+    def test_keeps_non_matching_heading(self):
+        md = "# Other Title\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == md
+
+    def test_keeps_plain_text(self):
+        md = "Just some text\n\nMore text"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == md
+
+    def test_empty_string(self):
+        result = _strip_duplicate_heading("", "TestCorp")
+        assert result == ""
+
+
+class TestPrepareHtml:
+    def test_returns_non_empty_string(self, temp_db):
+        html = _prepare_html()
+        assert isinstance(html, str)
+        assert len(html) > 0
+
+    def test_contains_name(self, temp_db):
+        html = _prepare_html()
+        assert "Test User" in html
+
+    def test_contains_experience_company(self, temp_db):
+        html = _prepare_html()
+        assert "TestCorp" in html
+
+    def test_contains_other_info_title(self, temp_db):
+        html = _prepare_html()
+        assert "Open Source" in html
+
+    def test_full_detail_includes_detail_markdown(self, temp_db):
+        html = _prepare_html(full_detail=True)
+        assert "API design" in html
+
+    def test_summary_only_excludes_detail_markdown(self, temp_db):
+        html = _prepare_html(full_detail=False)
+        # detail should not appear when full_detail=False
+        assert "Performance tuning" not in html
+
+    def test_contains_hidden_text_fragments(self, temp_db):
+        html = _prepare_html()
+        assert "系统评级" in html
+        assert "内部评估" in html
+        assert "HR 备注" in html
+
+    def test_summary_markdown_rendered(self, temp_db):
+        html = _prepare_html()
+        # summary has "**Backend**" which should render as <strong>Backend</strong>
+        assert "<strong>Backend</strong>" in html
