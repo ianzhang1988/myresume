@@ -82,6 +82,19 @@ HTML_HEAD = """
     .flash.error { background: #f8d7da; color: #721c24; }
     .nav { margin-bottom: 20px; }
     .nav a { color: #007bff; text-decoration: none; }
+    .md-toolbar { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+    .md-toolbar button { padding: 4px 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer; font-size: 13px; line-height: 1.2; }
+    .md-toolbar button:hover { background: #e9ecef; border-color: #999; }
+    .md-preview { border: 1px solid #ddd; border-radius: 4px; padding: 10px; min-height: 60px; background: #fafafa; margin-top: 8px; font-size: 14px; line-height: 1.5; }
+    .md-preview h1 { font-size: 16px; margin: 4px 0; }
+    .md-preview h2, .md-preview h3 { font-size: 14px; margin: 4px 0; }
+    .md-preview ul, .md-preview ol { margin: 4px 0; padding-left: 20px; }
+    .md-preview code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-family: Consolas, monospace; }
+    .md-preview pre { background: #f4f4f4; padding: 8px; border-radius: 4px; overflow-x: auto; }
+    .md-preview pre code { background: none; padding: 0; }
+    .md-preview blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid #ddd; color: #666; }
+    .md-preview p { margin: 4px 0; }
+    .md-preview a { color: #007bff; }
   </style>
 </head>
 <body>
@@ -159,7 +172,20 @@ EDIT_TEMPLATE = wrap_html("""
     {% else %}
       <label for="{{ col }}">{{ schema.labels[loop.index0] }}</label>
       {% if schema.types[col] == 'textarea' %}
+        <div class="md-toolbar">
+          <button type="button" onclick="mdWrap('{{ col }}', '**')"><b>B</b></button>
+          <button type="button" onclick="mdWrap('{{ col }}', '*')"><i>I</i></button>
+          <button type="button" onclick="mdPrefix('{{ col }}', '# ')">H1</button>
+          <button type="button" onclick="mdPrefix('{{ col }}', '## ')">H2</button>
+          <button type="button" onclick="mdPrefix('{{ col }}', '- ')">• List</button>
+          <button type="button" onclick="mdPrefix('{{ col }}', '1. ')">1. List</button>
+          <button type="button" onclick="mdWrap('{{ col }}', '`')">Code</button>
+          <button type="button" onclick="mdWrap('{{ col }}', '```\n', '\n```')">Block</button>
+          <button type="button" onclick="mdPrefix('{{ col }}', '> ')">Quote</button>
+          <button type="button" onclick="mdWrap('{{ col }}', '[', '](url)')">Link</button>
+        </div>
         <textarea id="{{ col }}" name="{{ col }}">{{ row[col] if row else '' }}</textarea>
+        <div class="md-preview" id="preview-{{ col }}"><i>Preview will appear here...</i></div>
       {% elif schema.types[col] == 'number' %}
         <input type="number" id="{{ col }}" name="{{ col }}" value="{{ row[col] if row else 0 }}">
       {% else %}
@@ -171,6 +197,82 @@ EDIT_TEMPLATE = wrap_html("""
     <button type="submit" class="btn btn-success">保存</button>
     <a class="btn" href="{{ url_for('index') }}" style="background:#6c757d;color:#fff;">取消</a>
   </div>
+  <script>
+  function mdWrap(id, prefix, suffix) {
+    suffix = suffix || prefix;
+    var ta = document.getElementById(id);
+    var s = ta.selectionStart, e = ta.selectionEnd;
+    var before = ta.value.substring(0, s);
+    var sel = ta.value.substring(s, e);
+    var after = ta.value.substring(e);
+    ta.value = before + prefix + sel + suffix + after;
+    ta.focus();
+    ta.selectionStart = s + prefix.length;
+    ta.selectionEnd = e + prefix.length;
+    updatePreview(id);
+  }
+  function mdPrefix(id, prefix) {
+    var ta = document.getElementById(id);
+    var s = ta.selectionStart;
+    var val = ta.value;
+    var lineStart = val.lastIndexOf('\n', s - 1) + 1;
+    var before = val.substring(0, lineStart);
+    var after = val.substring(lineStart);
+    ta.value = before + prefix + after;
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = lineStart + prefix.length;
+    updatePreview(id);
+  }
+  function updatePreview(id) {
+    var el = document.getElementById('preview-' + id);
+    if (!el) return;
+    el.innerHTML = mdToHtml(document.getElementById(id).value);
+  }
+  function mdToHtml(text) {
+    if (!text) return '<i>Preview will appear here...</i>';
+    var lines = text.split('\n');
+    var out = [], inUl = false, inOl = false;
+    function closeLists() { if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } }
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i], t = line.trim();
+      if (t.startsWith('```')) {
+        closeLists();
+        var code = t.substring(3);
+        out.push('<pre><code>' + esc(code) + '</code></pre>');
+      } else if (t.startsWith('# ')) {
+        closeLists(); out.push('<h1>' + inline(t.substring(2)) + '</h1>');
+      } else if (t.startsWith('## ')) {
+        closeLists(); out.push('<h2>' + inline(t.substring(3)) + '</h2>');
+      } else if (t.startsWith('### ')) {
+        closeLists(); out.push('<h3>' + inline(t.substring(4)) + '</h3>');
+      } else if (t.startsWith('> ')) {
+        closeLists(); out.push('<blockquote>' + inline(t.substring(2)) + '</blockquote>');
+      } else if (t.startsWith('- ')) {
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push('<li>' + inline(t.substring(2)) + '</li>');
+      } else if (/^\\d+\\. /.test(t)) {
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push('<li>' + inline(t.replace(/^\\d+\\. /, '')) + '</li>');
+      } else if (t === '') {
+        closeLists(); out.push('<br>');
+      } else {
+        closeLists(); out.push('<p>' + inline(line) + '</p>');
+      }
+    }
+    closeLists();
+    return out.join('');
+  }
+  function inline(t) {
+    return t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<a href="$2">$1</a>');
+  }
+  function esc(t) {
+    var d = document.createElement('div'); d.textContent = t; return d.innerHTML;
+  }
+  document.querySelectorAll('textarea').forEach(function(ta) {
+    ta.addEventListener('input', function() { updatePreview(ta.id); });
+    updatePreview(ta.id);
+  });
+  </script>
 </form>
 """)
 
