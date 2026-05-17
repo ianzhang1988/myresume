@@ -180,7 +180,7 @@ EDIT_TEMPLATE = wrap_html("""
           <button type="button" onclick="mdPrefix('{{ col }}', '- ')">• List</button>
           <button type="button" onclick="mdPrefix('{{ col }}', '1. ')">1. List</button>
           <button type="button" onclick="mdWrap('{{ col }}', '`')">Code</button>
-          <button type="button" onclick="mdWrap('{{ col }}', '```\n', '\n```')">Block</button>
+          <button type="button" onclick="mdWrap('{{ col }}', '```\\n', '\\n```')">Block</button>
           <button type="button" onclick="mdPrefix('{{ col }}', '> ')">Quote</button>
           <button type="button" onclick="mdWrap('{{ col }}', '[', '](url)')">Link</button>
         </div>
@@ -215,7 +215,7 @@ EDIT_TEMPLATE = wrap_html("""
     var ta = document.getElementById(id);
     var s = ta.selectionStart;
     var val = ta.value;
-    var lineStart = val.lastIndexOf('\n', s - 1) + 1;
+    var lineStart = val.lastIndexOf('\\n', s - 1) + 1;
     var before = val.substring(0, lineStart);
     var after = val.substring(lineStart);
     ta.value = before + prefix + after;
@@ -230,7 +230,7 @@ EDIT_TEMPLATE = wrap_html("""
   }
   function mdToHtml(text) {
     if (!text) return '<i>Preview will appear here...</i>';
-    var lines = text.split('\n');
+    var lines = text.split('\\n');
     var out = [], inUl = false, inOl = false;
     function closeLists() { if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } }
     for (var i = 0; i < lines.length; i++) {
