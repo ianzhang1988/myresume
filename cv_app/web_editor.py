@@ -1,11 +1,12 @@
 import os
 import sqlite3
 from flask import Flask, render_template_string, request, redirect, url_for, flash
+from .database import get_db
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "cv_data", "resume.db")
 
 app = Flask(__name__)
-app.secret_key = "cv-web-editor-secret-key"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)
 
 TABLE_SCHEMAS = {
     "contact": {
@@ -42,12 +43,6 @@ TABLE_SCHEMAS = {
         },
     },
 }
-
-
-def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
 
 
 HTML_HEAD = """
@@ -223,22 +218,41 @@ EDIT_TEMPLATE = wrap_html("""
     ta.selectionStart = ta.selectionEnd = lineStart + prefix.length;
     updatePreview(id);
   }
+  function sanitizeHtml(html) {
+    var allowed = /^(<\\/?)(b|i|em|strong|code|pre|blockquote|ul|ol|li|h1|h2|h3|p|br)(\\s[^>]*)?\\s*\\/?>$/i;
+    var allowedLink = /^<a\\s+href="[^"]*"\\s*\\/?>$/i;
+    var allowedCloseLink = /^<\\/a>$/i;
+    return html.replace(/<[^>]+>/g, function(tag) {
+      if (allowed.test(tag)) return tag;
+      if (allowedLink.test(tag)) return tag;
+      if (allowedCloseLink.test(tag)) return tag;
+      return tag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    });
+  }
   function updatePreview(id) {
     var el = document.getElementById('preview-' + id);
     if (!el) return;
-    el.innerHTML = mdToHtml(document.getElementById(id).value);
+    el.innerHTML = sanitizeHtml(mdToHtml(document.getElementById(id).value));
   }
   function mdToHtml(text) {
     if (!text) return '<i>Preview will appear here...</i>';
     var lines = text.split('\\n');
-    var out = [], inUl = false, inOl = false;
+    var out = [], inUl = false, inOl = false, inCodeBlock = false, codeBlockLines = [];
     function closeLists() { if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } }
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i], t = line.trim();
       if (t.startsWith('```')) {
         closeLists();
-        var code = t.substring(3);
-        out.push('<pre><code>' + esc(code) + '</code></pre>');
+        if (inCodeBlock) {
+          out.push('<pre><code>' + esc(codeBlockLines.join('\\n')) + '</code></pre>');
+          inCodeBlock = false;
+          codeBlockLines = [];
+        } else {
+          inCodeBlock = true;
+          codeBlockLines = [];
+        }
+      } else if (inCodeBlock) {
+        codeBlockLines.push(line);
       } else if (t.startsWith('# ')) {
         closeLists(); out.push('<h1>' + inline(t.substring(2)) + '</h1>');
       } else if (t.startsWith('## ')) {
@@ -260,10 +274,16 @@ EDIT_TEMPLATE = wrap_html("""
       }
     }
     closeLists();
+    if (inCodeBlock) {
+      out.push('<pre><code>' + esc(codeBlockLines.join('\\n')) + '</code></pre>');
+    }
     return out.join('');
   }
   function inline(t) {
-    return t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, '<a href="$2">$1</a>');
+    return t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>').replace(/\\*(.+?)\\*/g, '<em>$1</em>').replace(/\\[([^\\]]+)\\]\\(([^)]+)\\)/g, function(m, text, url) {
+      var allowed = /^(https?:|mailto:|tel:)/i;
+      return allowed.test(url) ? '<a href="' + url + '">' + text + '</a>' : '<span>[' + text + '](' + url + ')</span>';
+    });
   }
   function esc(t) {
     var d = document.createElement('div'); d.textContent = t; return d.innerHTML;
@@ -279,12 +299,11 @@ EDIT_TEMPLATE = wrap_html("""
 
 @app.route("/")
 def index():
-    db = get_db()
-    data = {}
-    for table_name in TABLE_SCHEMAS:
-        rows = db.execute(f"SELECT * FROM {table_name} ORDER BY sort_order, id").fetchall()
-        data[table_name] = [dict(r) for r in rows]
-    db.close()
+    with get_db() as db:
+        data = {}
+        for table_name in TABLE_SCHEMAS:
+            rows = db.execute(f"SELECT * FROM {table_name} ORDER BY sort_order, id").fetchall()
+            data[table_name] = [dict(r) for r in rows]
     return render_template_string(INDEX_TEMPLATE, schemas=TABLE_SCHEMAS, data=data)
 
 
@@ -293,9 +312,8 @@ def edit(table, id):
     if table not in TABLE_SCHEMAS:
         flash(f"未知表: {table}", "error")
         return redirect(url_for("index"))
-    db = get_db()
-    row = db.execute(f"SELECT * FROM {table} WHERE id = ?", (id,)).fetchone()
-    db.close()
+    with get_db() as db:
+        row = db.execute(f"SELECT * FROM {table} WHERE id = ?", (id,)).fetchone()
     if not row:
         flash("记录不存在", "error")
         return redirect(url_for("index"))
@@ -317,24 +335,22 @@ def save(table, id):
         return redirect(url_for("index"))
 
     schema = TABLE_SCHEMAS[table]
-    db = get_db()
     columns = [c for c in schema["columns"] if c != "id"]
     values = [request.form.get(c, "") for c in columns]
 
-    try:
-        if id == 0:
-            placeholders = ", ".join(["?"] * len(columns))
-            db.execute(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})", values)
-            flash("新增成功", "success")
-        else:
-            sets = ", ".join([f"{c} = ?" for c in columns])
-            db.execute(f"UPDATE {table} SET {sets} WHERE id = ?", values + [id])
-            flash("保存成功", "success")
-        db.commit()
-    except Exception as e:
-        flash(f"保存失败: {e}", "error")
-    finally:
-        db.close()
+    with get_db() as db:
+        try:
+            if id == 0:
+                placeholders = ", ".join(["?"] * len(columns))
+                db.execute(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})", values)
+                flash("新增成功", "success")
+            else:
+                sets = ", ".join([f"{c} = ?" for c in columns])
+                db.execute(f"UPDATE {table} SET {sets} WHERE id = ?", values + [id])
+                flash("保存成功", "success")
+            db.commit()
+        except sqlite3.Error as e:
+            flash(f"保存失败: {e}", "error")
     return redirect(url_for("index"))
 
 
@@ -343,15 +359,13 @@ def delete(table, id):
     if table not in TABLE_SCHEMAS:
         flash(f"未知表: {table}", "error")
         return redirect(url_for("index"))
-    db = get_db()
-    try:
-        db.execute(f"DELETE FROM {table} WHERE id = ?", (id,))
-        db.commit()
-        flash("删除成功", "success")
-    except Exception as e:
-        flash(f"删除失败: {e}", "error")
-    finally:
-        db.close()
+    with get_db() as db:
+        try:
+            db.execute(f"DELETE FROM {table} WHERE id = ?", (id,))
+            db.commit()
+            flash("删除成功", "success")
+        except sqlite3.Error as e:
+            flash(f"删除失败: {e}", "error")
     return redirect(url_for("index"))
 
 
