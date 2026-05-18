@@ -2,6 +2,7 @@ import os
 import markdown as md_lib
 from flask import Flask, render_template_string
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
+from .models import RenderedExperience, RenderedOtherInfo
 
 
 def _split_name(contacts):
@@ -13,8 +14,6 @@ def _split_name(contacts):
         else:
             others.append(c)
     return name, others
-
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "cv_data", "resume.db")
 
 app = Flask(__name__)
 
@@ -167,13 +166,28 @@ def view():
         elif intro.section_type == "skills":
             skills_html = rendered
 
-    for exp in experiences:
-        exp.detail_html = md_lib.markdown(exp.detail_markdown)
-        exp.summary_html = md_lib.markdown(exp.summary)
+    rendered_experiences = [
+        RenderedExperience(
+            id=exp.id,
+            period=exp.period,
+            company=exp.company,
+            summary_html=md_lib.markdown(exp.summary),
+            detail_html=md_lib.markdown(exp.detail_markdown),
+            sort_order=exp.sort_order,
+        )
+        for exp in experiences
+    ]
 
-    for item in others:
-        item.detail_html = md_lib.markdown(item.detail_markdown)
-        item.summary_html = md_lib.markdown(item.summary)
+    rendered_others = [
+        RenderedOtherInfo(
+            id=item.id,
+            title=item.title,
+            summary_html=md_lib.markdown(item.summary),
+            detail_html=md_lib.markdown(item.detail_markdown),
+            sort_order=item.sort_order,
+        )
+        for item in others
+    ]
 
     return render_template_string(
         VIEW_TEMPLATE,
@@ -182,8 +196,8 @@ def view():
         website=website,
         basic_html=basic_html,
         skills_html=skills_html,
-        experiences=experiences,
-        others=others,
+        experiences=rendered_experiences,
+        others=rendered_others,
     )
 
 

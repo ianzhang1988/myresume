@@ -3,6 +3,7 @@ import markdown as md_lib
 import fitz
 from jinja2 import Template
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
+from .models import RenderedExperience, RenderedOtherInfo
 
 
 PDF_TEMPLATE = """<!doctype html>
@@ -242,16 +243,29 @@ def _prepare_html(full_detail: bool = False) -> str:
             skills_html = rendered
 
     # Render experience details (deduplicate title heading)
-    for exp in experiences:
-        clean_md = _strip_duplicate_heading(exp.detail_markdown, exp.company)
-        exp.detail_html = md_lib.markdown(clean_md)
-        exp.summary_html = md_lib.markdown(exp.summary)
+    rendered_experiences = [
+        RenderedExperience(
+            id=exp.id,
+            period=exp.period,
+            company=exp.company,
+            summary_html=md_lib.markdown(exp.summary),
+            detail_html=md_lib.markdown(_strip_duplicate_heading(exp.detail_markdown, exp.company)),
+            sort_order=exp.sort_order,
+        )
+        for exp in experiences
+    ]
 
     # Render other info details (deduplicate title heading)
-    for item in others:
-        clean_md = _strip_duplicate_heading(item.detail_markdown, item.title)
-        item.detail_html = md_lib.markdown(clean_md)
-        item.summary_html = md_lib.markdown(item.summary)
+    rendered_others = [
+        RenderedOtherInfo(
+            id=item.id,
+            title=item.title,
+            summary_html=md_lib.markdown(item.summary),
+            detail_html=md_lib.markdown(_strip_duplicate_heading(item.detail_markdown, item.title)),
+            sort_order=item.sort_order,
+        )
+        for item in others
+    ]
 
     template = Template(PDF_TEMPLATE)
     return template.render(
@@ -260,8 +274,8 @@ def _prepare_html(full_detail: bool = False) -> str:
         website=website,
         basic_html=basic_html,
         skills_html=skills_html,
-        experiences=experiences,
-        others=others,
+        experiences=rendered_experiences,
+        others=rendered_others,
         full_detail=full_detail,
     )
 

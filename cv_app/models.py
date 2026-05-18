@@ -36,3 +36,24 @@ class OtherInfo:
     summary: str
     detail_markdown: str
     sort_order: int
+
+
+@dataclass
+class RenderedExperience:
+    """ViewModel for Experience with pre-rendered HTML."""
+    id: int
+    period: str
+    company: str
+    summary_html: str
+    detail_html: str
+    sort_order: int
+
+
+@dataclass
+class RenderedOtherInfo:
+    """ViewModel for OtherInfo with pre-rendered HTML."""
+    id: int
+    title: str
+    summary_html: str
+    detail_html: str
+    sort_order: int
