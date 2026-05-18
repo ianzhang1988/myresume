@@ -72,3 +72,26 @@ class TestPrepareHtml:
         html = _prepare_html()
         # summary has "**Backend**" which should render as <strong>Backend</strong>
         assert "<strong>Backend</strong>" in html
+
+
+class TestExportPdf:
+    def test_export_pdf_contains_resume_data(self, temp_db):
+        import tempfile
+        import os
+        import fitz
+        from cv_app.pdf_exporter import export_pdf
+
+        fd, path = tempfile.mkstemp(suffix=".pdf")
+        os.close(fd)
+        try:
+            export_pdf(path, full_detail=True)
+            doc = fitz.open(path)
+            text = ""
+            for page in doc:
+                text += page.get_text()
+            doc.close()
+            assert "Test User" in text, "PDF should contain name from seed data"
+            assert "TestCorp" in text, "PDF should contain company from seed data"
+            assert "Open Source" in text, "PDF should contain other info title from seed data"
+        finally:
+            os.unlink(path)

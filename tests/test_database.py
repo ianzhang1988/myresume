@@ -27,6 +27,18 @@ class TestInitSchema:
         assert "category" in columns
 
 
+class TestSchemaVersion:
+    def test_schema_version_set_after_init(self, temp_db):
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        cur = conn.cursor()
+        cur.execute("SELECT version FROM schema_version")
+        row = cur.fetchone()
+        conn.close()
+        assert row is not None
+        assert row[0] == 1
+
+
 class TestGetContacts:
     def test_returns_contact_objects(self, temp_db):
         contacts = get_contacts()
