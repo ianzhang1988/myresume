@@ -311,3 +311,21 @@ P2 子代理明确指出 `detail_view.py` 使用了 `Button("←")`，但 DECISI
 ---
 
 *记录更新日期: 2026-05-17*
+
+### P6: 测试与工程化
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | `conftest.py` 未 monkeypatch `web_viewer` | ✅ 已自动解决 | P3 中已删除 `web_viewer.py` 的 `DB_PATH`，统一使用 `database.DB_PATH`，`temp_db` 只需 monkeypatch 一处 |
+| 2 | `ai_screening_test.py` 未声明 `temp_db` | ✅ 修改 | 四个测试函数添加 `temp_db` fixture 参数，消除对生产数据库的隐式依赖 |
+| 3 | `test_web_editor.py` 硬编码 ID | ✅ 修改 | 新增 `_get_contact_id()` helper，通过数据库查询获取实际 ID，消除对插入顺序的依赖 |
+| 4 | `requirements.txt` 无版本号 | ❌ 不改 | 个人项目，当前版本工作正常，升级方便 |
+| 5 | `remove_hidden()` 硬编码中文正则 | ❌ 不改 | 隐形文字内容固定，测试稳定 |
+| 6 | `test_database.py` 缺少写入测试 | ❌ 不改 | `web_editor.py` 集成测试已覆盖 CRUD 写入路径 |
+| 7 | `test_web_editor.py` 异常路径覆盖不足 | ✅ 修改 | 新增 `TestConsistency`：验证 `sqlite3.Error` 捕获后仍显示 flash 消息 + `sanitizeHtml` 函数存在性验证 |
+
+**提交**: `24768fa` test: improve test isolation and consistency coverage
+
+---
+
+*记录更新日期: 2026-05-17*
