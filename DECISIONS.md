@@ -161,13 +161,14 @@
 **状态**: ✅ 已实施
 
 ### 决策
-使用 `Static("←")` + `Horizontal` 左右分栏，高度仅 1 行。
+使用 `Button("←", variant="primary")` + `Horizontal` 左右分栏。
 
 ### 理由
-- 原 `Button` 组件在 Textual 中默认有边框和最小高度，占空间
-- `Static` + CSS hover 效果更轻量
-- 点击区域明确，键盘 Enter 也支持
+- `Button` 自带键盘 Enter/Space 支持、变体样式、无障碍属性，交互完整
+- `variant="primary"` 提供一致的视觉反馈，hover 效果由 Textual 内置
+- `on_button_pressed` 事件处理器比手动绑定 `on_click` + `on_key` 更简洁可靠
+- 高度通过 CSS 控制为 auto，与 Static 方案占用空间相同
 
 ### 拒绝的方案
-- ❌ 继续使用 `Button`（样式过重）
+- ❌ 使用 `Static`（需手动处理键盘事件，增加代码复杂度，无内置无障碍支持）
 - ❌ 使用 `Header` 组件（高度不可控）

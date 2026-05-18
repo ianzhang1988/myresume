@@ -7,7 +7,7 @@ class ClickableDataTable(DataTable):
 
     async def _on_click(self, event: events.Click) -> None:
         await super()._on_click(event)
-        if self.cursor_type == "row" and len(self._data) > 0:
+        if self.cursor_type == "row" and len(self.rows) > 0:
             meta = event.style.meta
             row_index = meta.get("row", -1)
             out_of_bounds = meta.get("out_of_bounds", False)
