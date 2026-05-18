@@ -258,3 +258,20 @@ P2 子代理明确指出 `detail_view.py` 使用了 `Button("←")`，但 DECISI
 ---
 
 *记录更新日期: 2026-05-17*
+
+### P3: Web 查看器与 PDF 导出
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | `\| safe` XSS 风险 | ❌ 不改 | 本地单人使用，不上外网，攻击面极小 |
+| 2 | 隐形文字注入 | ❌ 不改 | 保留 D04 功能，用户明确要求 |
+| 3 | 动态属性污染 | ✅ 修改 | 新增 `RenderedExperience` / `RenderedOtherInfo` ViewModel dataclass，`web_viewer.py` 和 `pdf_exporter.py` 统一使用，不再动态注入属性 |
+| 4 | 模板未复用 | ❌ 不改 | Web 浏览器与 PyMuPDF Story API 渲染引擎差异大（flexbox/px vs table/pt），独立模板更务实 |
+| 5 | `_strip_duplicate_heading` 仅 PDF 端应用 | ❌ 不改 | Web 端未出现重复标题问题，数据本身已规避 |
+| 6 | `DB_PATH` 死代码 | ✅ 修改 | 删除 `web_viewer.py` 中未使用的 `DB_PATH` 变量 |
+
+**提交**: `28226a4` refactor(web/pdf): add ViewModel dataclasses; remove dead code
+
+---
+
+*记录更新日期: 2026-05-17*
