@@ -295,3 +295,19 @@ P2 子代理明确指出 `detail_view.py` 使用了 `Button("←")`，但 DECISI
 ---
 
 *记录更新日期: 2026-05-17*
+
+### P5: CLI 入口与多模式管理
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | 模式标志非互斥 | ❌ 不改 | 多模式混用是用户误操作，影响小 |
+| 2 | `--full-detail` 可与非 PDF 混用 | ❌ 不改 | 影响极小，用户很快会发现无效果 |
+| 3 | `--host`/`--port` 在 PDF 无效 | ❌ 不改 | 用户不会这样用 |
+| 4 | `export_pdf()` 无异常处理 | ❌ 不改 | 本地使用，路径通常可写 |
+| 5 | 端口占用未处理 | ✅ 修改 | Web Editor、Web Viewer、TUI Web 三模式均添加 `try/except OSError`，友好提示 + `sys.exit(1)` |
+
+**提交**: `c349468` feat(cli): handle port-in-use errors gracefully
+
+---
+
+*记录更新日期: 2026-05-17*
