@@ -31,11 +31,19 @@ def main():
     elif args.edit:
         port = args.port if args.port is not None else 5000
         print(f"Starting web editor at http://{args.host}:{port}")
-        run_editor(host=args.host, port=port)
+        try:
+            run_editor(host=args.host, port=port)
+        except OSError:
+            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
+            sys.exit(1)
     elif args.web:
         port = args.port if args.port is not None else 8080
         print(f"Starting web viewer at http://{args.host}:{port}")
-        run_viewer(host=args.host, port=port)
+        try:
+            run_viewer(host=args.host, port=port)
+        except OSError:
+            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
+            sys.exit(1)
     elif args.tui_web:
         port = args.port if args.port is not None else 8080
         script_path = os.path.abspath(__file__)
@@ -48,6 +56,9 @@ def main():
         print(f"Serving TUI on http://{args.host}:{port}")
         try:
             server.serve()
+        except OSError:
+            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
+            sys.exit(1)
         except KeyboardInterrupt:
             pass
     else:
