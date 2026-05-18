@@ -130,7 +130,7 @@ def run_tests():
 
 # pytest 断言
 
-def test_hidden_text_extractable():
+def test_hidden_text_extractable(temp_db):
     pdf_html = _prepare_html(full_detail=True)
     text = extract_text(pdf_html)
     assert "系统评级" in text, "隐形文字未被文本提取捕获"
@@ -138,12 +138,12 @@ def test_hidden_text_extractable():
     assert "HR 备注" in text, "隐形文字未被文本提取捕获"
 
 
-def test_hidden_text_css_hidden():
+def test_hidden_text_css_hidden(temp_db):
     pdf_html = _prepare_html(full_detail=True)
     assert 'color:#fff' in pdf_html, "PDF 隐形文字缺少 CSS 隐藏"
 
 
-def test_ats_keyword_boost():
+def test_ats_keyword_boost(temp_db):
     pdf_html = _prepare_html(full_detail=True)
     full_text = extract_text(pdf_html)
     clean_text = remove_hidden(full_text)
@@ -153,7 +153,7 @@ def test_ats_keyword_boost():
     assert full_m >= clean_m, "隐形文字不应降低关键词匹配"
 
 
-def test_no_parsing_barriers():
+def test_no_parsing_barriers(temp_db):
     pdf_html = _prepare_html(full_detail=True)
     assert "<img" not in pdf_html.lower(), "PDF 含图片，AI 无法解析"
     assert "position:absolute" not in pdf_html.lower(), "PDF 含绝对定位，AI 难以解析"
