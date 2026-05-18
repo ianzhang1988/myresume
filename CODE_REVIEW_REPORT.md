@@ -225,3 +225,36 @@ P2 子代理明确指出 `detail_view.py` 使用了 `Button("←")`，但 DECISI
 ---
 
 *报告结束。本报告完全基于 6 份本地子代理报告（`reviews/review_p1_data_layer.md` 至 `review_p6_tests.md`）汇总而成，未依赖可能被截断的会话上下文记忆。*
+
+
+---
+
+## 七、问题处理记录
+
+以下记录基于代码审查报告，按章节逐项确认处理结果。
+
+### P1: 数据层与模型设计
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | `get_connection()` 无连接池 | ✅ 修改 | 新增 `get_db()` 上下文管理器（`@contextmanager`），所有 `get_*()` 与 `init_schema()` 改用 `with get_db() as conn:` |
+| 2 | `init_schema()` 建表与迁移混合 | ✅ 修改 | 引入 `schema_version` 表做版本追踪；新增 `_get_schema_version()` / `_set_schema_version()` 辅助函数；现有 `category` 列迁移封装为 version 1 |
+| 3 | `get_*` 函数缺少 `try/finally` | ✅ 已解决 | 由 `get_db()` 上下文管理器的 `finally: conn.close()` 顺带覆盖 |
+
+**提交**: `f5b4dba` refactor(database): add context manager and schema versioning
+
+---
+
+### P2: TUI 查看器实现
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | D08 Back 按钮实现与决策不一致 | ✅ 修改文档 | 代码保持 `Button("←")`（功能更完整，自带键盘/无障碍支持），更新 DECISIONS.md D08 记录为实际方案 |
+| 2 | Panel `compose()` 中同步数据库查询 | ❌ 不改 | 当前数据量极小（几行到几十行），查询毫秒级完成，不阻塞体验 |
+| 3 | `clickable_table.py` 使用私有 API `self._data` | ✅ 修改 | `len(self._data)` → `len(self.rows)`，改用公共 API |
+
+**提交**: `afc5142` refactor(tui): replace private API; update D08 decision doc
+
+---
+
+*记录更新日期: 2026-05-17*
