@@ -275,3 +275,23 @@ P2 子代理明确指出 `detail_view.py` 使用了 `Button("←")`，但 DECISI
 ---
 
 *记录更新日期: 2026-05-17*
+
+### P4: Web 编辑器
+
+| # | 原问题 | 决策 | 处理方式 |
+|---|--------|------|----------|
+| 1 | 硬编码 `secret_key` | ✅ 修改 | 改为 `os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)`，本地使用无感知 |
+| 2 | 无 CSRF 保护 | ❌ 不改 | localhost 单人使用，无跨站攻击场景 |
+| 3 | `mdToHtml` → `inline()` 未转义 HTML | ✅ 修改 | 新增 `sanitizeHtml()` 前端函数，白名单过滤危险标签（script、img onerror 等） |
+| 4 | 链接 URL 未过滤协议 | ✅ 修改 | `inline()` 链接替换增加协议白名单（http/https/mailto/tel），其他协议不生成 `<a>` 标签 |
+| 5 | f-string 动态拼接 SQL | ❌ 不改 | `TABLE_SCHEMAS` 白名单已严格限制表名和列名 |
+| 6 | `save()` 无输入校验 | ❌ 不改 | 空字符串不影响数据库稳定性，只影响展示效果 |
+| 7 | `except Exception` 过于宽泛 | ✅ 修改 | 收窄为 `except sqlite3.Error`，其他异常正常抛出 |
+| 8 | `mdToHtml` 代码块仅单行 | ✅ 修改 | 实现多行围栏代码块状态机（`inCodeBlock` 跟踪） |
+| 9 | `index()` 连接不在 try/finally | ✅ 修改 | 删除 `web_editor.py` 本地 `get_db()`，统一导入 `database.get_db()` 上下文管理器 |
+
+**提交**: `42cc4f4` refactor(web_editor): security hardening and code quality improvements
+
+---
+
+*记录更新日期: 2026-05-17*
