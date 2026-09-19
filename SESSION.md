@@ -2,12 +2,12 @@
 
 > **Agent**: Kimi Code CLI  
 > **日期**: 2026-04-26  
-> **任务**: 创建项目文档体系 + 代码优化  
+> **任务**: 目录结构优化 + 文档同步  
 
 ## 本次会话目标
 
-1. ✅ 创建 5 个文档文件：`PROJECT.md`, `STANDARDS.md`, `PROGRESS.md`, `DECISIONS.md`, `SESSION.md`
-2. （已完成历史）PDF 导出重构、Contact 解耦、TUI 优化、隐形文字等
+1. ✅ 目录结构优化：`cv_app/templates/` 提取、 `docs/` 归档、`init_db.py` 合并到 `main.py --init-db`
+2. ✅ 根目录 Markdown 文件同步更新
 
 ## 当前工作上下文
 
@@ -25,22 +25,19 @@
 | Web 查看器 | `cv_app/web_viewer.py` |
 | Web 编辑器 | `cv_app/web_editor.py` |
 | 数据库 | `cv_app/database.py` |
+| HTML 模板 | `cv_app/templates/` |
 | 详情页组件 | `cv_app/widgets/detail_view.py` |
 | 工作经历面板 | `cv_app/widgets/experience_panel.py` |
 | 其他信息面板 | `cv_app/widgets/other_panel.py` |
-| 测试脚本 | `tests/ai_screening_test.py` |
+| 测试脚本 | `tests/`（61 个用例） |
 
 ## 上一次讨论内容
 
-- 隐形文字采用分散注入 + 零宽空格拆解方案
-- TUI 布局 2:2:1 已稳定
-- Summary Markdown 三端统一渲染已完成
-- 当前隐形文字位置约 73.7%，未严格在文档末尾（风险可控）
+- 目录结构优化已完成：模板外置、文档归档、CLI 入口统一
+- 全部 61 个 pytest 测试通过
 
 ## 待确认事项
 
-- [ ] 是否清理旧 `context.md`（内容已过时）
-- [ ] 是否补充 pytest 单元测试
 - [ ] Web Viewer 是否做移动端响应式适配
 
 ## 命令备忘
@@ -62,7 +59,7 @@ python main.py --pdf resume.pdf
 python main.py --tui-web --port 8000
 
 # 初始化数据库
-python init_db.py
+python main.py --init-db
 
 # AI 筛选测试
 python tests/ai_screening_test.py

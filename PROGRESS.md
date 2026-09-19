@@ -19,6 +19,9 @@
 | - | 测试脚本精简 | `tests/ai_screening_test.py` 基础验证 |
 | - | Seed 数据含 Markdown | summary 字段含粗体、列表 |
 | - | 创建项目文档体系 | PROJECT, STANDARDS, PROGRESS, DECISIONS, SESSION |
+| - | pytest 单元测试覆盖 | database / models / pdf_exporter / web_editor / web_viewer（61 个用例） |
+| - | Web Editor Markdown 实时预览 | 前端 sanitizeHtml + 工具栏 |
+| - | 目录结构优化 | templates/ 提取、docs/ 归档、init_db.py 合并到 main.py |
 
 ## 🔄 进行中
 
@@ -27,7 +30,7 @@
 ## 📋 TODO（待办）
 
 ### 高优先级
-- [ ] 添加 pytest 单元测试覆盖 database.py、pdf_exporter.py
+- [x] 添加 pytest 单元测试覆盖 database.py、pdf_exporter.py ✅
 - [ ] 为 Web Viewer 添加响应式 CSS（当前为固定两栏布局）
 - [ ] PDF 导出支持自定义 CSS 主题
 - [ ] TUI DataTable 支持按列排序
@@ -35,7 +38,7 @@
 ### 中优先级
 - [ ] 多语言简历支持（中英文切换）
 - [ ] 导出 JSON / YAML 格式简历
-- [ ] Web Editor 添加 Markdown 预览
+- [x] Web Editor 添加 Markdown 预览 ✅
 - [ ] 数据变更 WebSocket 实时同步到 TUI
 
 ### 低优先级 / 实验性
@@ -51,7 +54,7 @@
 | 隐形文字位置约 73.7%，未严格在文档末尾 | 部分 ATS 可能扫描文档尾部 | 低 | 已分散注入多段，风险可控 |
 | PyMuPDF Story API CSS 支持有限 | 不能用 flexbox，只能用 table 两栏 | 低 | PDF 输出正常 |
 | 当前环境 Chromium/Playwright 不可用 | 无法做 Web 截图 / 打印 PDF | 低 | 依赖系统库缺失 |
-| `context.md` 可能已过时 | 新开发者可能读到旧架构 | 中 | 建议用 `PROJECT.md` 替代 |
+
 
 ## 🎯 下一冲刺目标（建议）
 

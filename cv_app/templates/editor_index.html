@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CV Editor</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #333; }
+    .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { margin-top: 0; font-size: 24px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+    h2 { font-size: 20px; margin-top: 30px; color: #222; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f0f0f0; font-weight: 600; }
+    tr:nth-child(even) { background: #fafafa; }
+    td pre, td textarea { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inherit; }
+    .btn { display: inline-block; padding: 6px 12px; margin-right: 5px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 13px; }
+    .btn-primary { background: #007bff; color: #fff; }
+    .btn-danger { background: #dc3545; color: #fff; }
+    .btn-success { background: #28a745; color: #fff; }
+    .btn:hover { opacity: 0.9; }
+    .actions { margin-top: 10px; }
+    label { display: block; margin-top: 15px; font-weight: 600; }
+    input[type="text"], input[type="number"], textarea { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+    textarea { min-height: 120px; resize: vertical; }
+    .form-actions { margin-top: 20px; }
+    .flash { padding: 10px 15px; margin-bottom: 15px; border-radius: 4px; }
+    .flash.success { background: #d4edda; color: #155724; }
+    .flash.error { background: #f8d7da; color: #721c24; }
+    .nav { margin-bottom: 20px; }
+    .nav a { color: #007bff; text-decoration: none; }
+    .md-toolbar { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+    .md-toolbar button { padding: 4px 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer; font-size: 13px; line-height: 1.2; }
+    .md-toolbar button:hover { background: #e9ecef; border-color: #999; }
+    .md-preview { border: 1px solid #ddd; border-radius: 4px; padding: 10px; min-height: 60px; background: #fafafa; margin-top: 8px; font-size: 14px; line-height: 1.5; }
+    .md-preview h1 { font-size: 16px; margin: 4px 0; }
+    .md-preview h2, .md-preview h3 { font-size: 14px; margin: 4px 0; }
+    .md-preview ul, .md-preview ol { margin: 4px 0; padding-left: 20px; }
+    .md-preview code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-family: Consolas, monospace; }
+    .md-preview pre { background: #f4f4f4; padding: 8px; border-radius: 4px; overflow-x: auto; }
+    .md-preview pre code { background: none; padding: 0; }
+    .md-preview blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid #ddd; color: #666; }
+    .md-preview p { margin: 4px 0; }
+    .md-preview a { color: #007bff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📝 简历在线编辑器</h1>
+    <div class="nav"><a href="{{ url_for('index') }}">← 返回首页</a></div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+{% for table_name, schema in schemas.items() %}
+  <h2>{{ table_name }}</h2>
+  <table>
+    <thead>
+      <tr>
+        {% for label in schema.labels %}
+          <th>{{ label }}</th>
+        {% endfor %}
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in data[table_name] %}
+      <tr>
+        {% for col in schema.columns %}
+          <td>
+            {% if schema.types[col] == 'textarea' %}
+              <pre>{{ row[col] }}</pre>
+            {% else %}
+              {{ row[col] }}
+            {% endif %}
+          </td>
+        {% endfor %}
+        <td>
+          <a class="btn btn-primary" href="{{ url_for('edit', table=table_name, id=row['id']) }}">编辑</a>
+          <form style="display:inline" method="post" action="{{ url_for('delete', table=table_name, id=row['id']) }}" onsubmit="return confirm('确定删除吗？');">
+            <button type="submit" class="btn btn-danger">删除</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="actions">
+    <a class="btn btn-success" href="{{ url_for('add', table=table_name) }}">+ 新增 {{ table_name }}</a>
+  </div>
+{% endfor %}
+  </div>
+</body>
+</html>

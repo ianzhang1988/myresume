@@ -10,3 +10,5 @@ dist/
 build/
 cv_data/resume.db
 *.pdf
+.venv/
+.pytest_cache/

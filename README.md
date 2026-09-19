@@ -17,6 +17,10 @@ CV/
 │   ├── pdf_exporter.py   # PDF 导出器 (PyMuPDF Story API)
 │   ├── web_editor.py     # Flask CRUD 编辑器
 │   ├── web_viewer.py     # Flask 只读查看器
+│   ├── templates/        # HTML 模板（Web 端）
+│   │   ├── editor_index.html
+│   │   ├── editor_edit.html
+│   │   └── viewer.html
 │   └── widgets/          # UI 组件
 │       ├── contact_panel.py
 │       ├── intro_panel.py
@@ -26,16 +30,13 @@ CV/
 │       └── clickable_table.py
 ├── cv_data/              # 数据库目录 (gitignored)
 │   └── resume.db
-├── tests/
-│   └── ai_screening_test.py
-├── PROJECT.md            # 项目总览
-├── STANDARDS.md          # 工作约定
-├── PROGRESS.md           # 进度看板
-├── DECISIONS.md          # 决策日志
-├── SESSION.md            # 当前会话状态
-├── init_db.py            # 初始化 + seed 数据
+├── docs/                 # 过程文档归档
+│   ├── CODE_REVIEW_REPORT.md
+│   └── reviews/
+├── tests/                # pytest 测试套件
 ├── main.py               # CLI 入口
-└── requirements.txt
+├── requirements.txt
+└── README.md
 ```
 
 ## 快速开始
@@ -45,7 +46,7 @@ CV/
 pip install -r requirements.txt
 
 # 2. 初始化数据库
-python init_db.py
+python main.py --init-db
 
 # 3. 各模式启动
 python main.py                          # TUI 浏览
@@ -127,3 +128,4 @@ python main.py --pdf resume.pdf --full-detail
 - [PROGRESS.md](PROGRESS.md) — 当前进度与 TODO
 - [DECISIONS.md](DECISIONS.md) — 关键架构决策记录
 - [SESSION.md](SESSION.md) — 当前会话上下文
+- [docs/CODE_REVIEW_REPORT.md](docs/CODE_REVIEW_REPORT.md) — Code Review 综合报告

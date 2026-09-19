@@ -28,16 +28,16 @@
   - `link` → 可点击链接（LinkedIn、GitHub 等）
   - `name` → 姓名（大号渲染）
 - `sort_order` 控制显示顺序，0 为最先
-- `init_db.py` 每次执行前 `DELETE FROM` 清空表，避免脏数据
+- `python main.py --init-db` 每次执行前 `DELETE FROM` 清空表，避免脏数据
 
 ## 测试策略
 
 | 类型 | 方式 | 位置 |
 |---|---|---|
 | 手动冒烟测试 | `python main.py` 各模式跑一遍 | 本地 |
-| 单元测试 | pytest（建议补充） | `tests/` |
+| 单元测试 | pytest（61 个用例） | `tests/` |
 | AI 筛选验证 | `tests/ai_screening_test.py` | 自动化 |
-| 视觉回归 | 对比 PDF 输出（建议补充） | 手动 |
+| 一致性测试 | `tests/test_database.py` 等 | 自动化 |
 
 ## 安全红线
 
@@ -50,12 +50,13 @@
 
 ```
 # requirements.txt
-flask
-markdown
-pymupdf
 textual
-textual-dev
+markdown
+flask
+pymupdf
 jinja2
+textual-dev
+pytest
 ```
 
 新增依赖需更新 `requirements.txt` 并说明用途。

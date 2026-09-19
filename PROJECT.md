@@ -69,6 +69,10 @@ CV/
 │   ├── pdf_exporter.py     # PDF 生成（HTML→Story API）
 │   ├── web_editor.py       # Flask CRUD 编辑器
 │   ├── web_viewer.py       # Flask 只读查看器
+│   ├── templates/          # HTML 模板（Web 端）
+│   │   ├── editor_index.html
+│   │   ├── editor_edit.html
+│   │   └── viewer.html
 │   └── widgets/
 │       ├── contact_panel.py
 │       ├── intro_panel.py
@@ -77,9 +81,10 @@ CV/
 │       ├── detail_view.py
 │       └── clickable_table.py
 ├── cv_data/resume.db       # SQLite 数据库（gitignored）
-├── tests/
-│   └── ai_screening_test.py
-├── init_db.py              # 初始化 + seed 数据
+├── docs/                   # 过程文档归档
+│   ├── CODE_REVIEW_REPORT.md
+│   └── reviews/
+├── tests/                  # pytest 测试套件（8 个文件，61 个用例）
 ├── main.py                 # CLI 入口
 └── requirements.txt
 ```
@@ -91,7 +96,7 @@ CV/
 pip install -r requirements.txt
 
 # 2. 初始化数据库
-python init_db.py
+python main.py --init-db
 
 # 3. TUI 模式
 python main.py

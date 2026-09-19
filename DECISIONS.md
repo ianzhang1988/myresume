@@ -172,3 +172,31 @@
 ### 拒绝的方案
 - ❌ 使用 `Static`（需手动处理键盘事件，增加代码复杂度，无内置无障碍支持）
 - ❌ 使用 `Header` 组件（高度不可控）
+
+---
+
+## D09: 目录结构优化 — 模板外置 + 文档归档
+
+**日期**: 2026-04-26
+**状态**: ✅ 已实施
+
+### 背景
+- `web_editor.py`（373 行）和 `web_viewer.py`（205 行）内联大量 HTML/CSS/JS 字符串，IDE 语法高亮失效，维护困难
+- 根目录文档文件过多（6 个非 README `.md` + `reviews/` 目录），结构杂乱
+- `init_db.py` 作为独立脚本，CLI 入口不统一
+
+### 决策
+1. 新建 `cv_app/templates/` 目录，将 HTML 模板提取为独立 `.html` 文件
+2. 新建 `docs/` 目录，归档 `CODE_REVIEW_REPORT.md` 和 `reviews/`
+3. `init_db.py` 合并到 `main.py` 的 `--init-db` 子命令
+
+### 理由
+- 模板外置后 `web_editor.py` 降至 ~120 行，`web_viewer.py` 降至 ~60 行，HTML 获得语法高亮和 IDE 辅助
+- 根目录从 13 项减至 10 项，AI 核心上下文 `.md` 保留在根目录确保可发现性
+- 统一 CLI 入口，用户只需记住 `python main.py`
+
+### 影响
+- `cv_app/templates/` 新增 3 个 HTML 文件
+- `docs/` 新增，含 `CODE_REVIEW_REPORT.md` 和 `reviews/`
+- `init_db.py` 删除
+- 全部 61 个 pytest 测试通过，零功能变更
