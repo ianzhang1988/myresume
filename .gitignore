@@ -13,3 +13,4 @@ cv_data/resume.db
 .venv/
 .venv-container/
 .pytest_cache/
+reviews/

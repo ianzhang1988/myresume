@@ -1,5 +1,8 @@
 # AGENTS.md — Agent 工作指南
 
+## agent限制
+当前订阅最大支持4个子agent
+
 ## 运行环境（容器）
 
 - 本项目的 agent 会话运行在**容器**中，系统 Python 为 3.13（`/usr/local/bin/python3`）。
