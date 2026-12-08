@@ -11,4 +11,5 @@ build/
 cv_data/resume.db
 *.pdf
 .venv/
+.venv-container/
 .pytest_cache/

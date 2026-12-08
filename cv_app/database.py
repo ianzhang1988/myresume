@@ -17,13 +17,6 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         conn.close()
 
 
-def get_connection() -> sqlite3.Connection:
-    """Legacy function for non-context use. Prefer get_db()."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
 def _table_exists(cursor, table_name: str) -> bool:
     cursor.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
@@ -45,6 +38,18 @@ def _get_schema_version(cursor) -> int:
 
 def _set_schema_version(cursor, version: int) -> None:
     cursor.execute("INSERT OR REPLACE INTO schema_version (version) VALUES (?)", (version,))
+
+
+def _migrate_1_add_contact_category(cursor) -> None:
+    """Migration 1: add category column to contact table."""
+    if _table_exists(cursor, "contact") and not _column_exists(cursor, "contact", "category"):
+        cursor.execute("ALTER TABLE contact ADD COLUMN category TEXT NOT NULL DEFAULT 'main'")
+
+
+# 迁移注册表：版本号 -> 迁移函数。新增迁移只需编写函数并在此注册一行。
+MIGRATIONS = {
+    1: _migrate_1_add_contact_category,
+}
 
 
 def init_schema():
@@ -83,14 +88,12 @@ def init_schema():
             );
         """)
 
-        # 2. Run migrations by version number
+        # 2. Run pending migrations in version order
         current_version = _get_schema_version(cur)
-
-        if current_version < 1:
-            # Migration 1: add category column to contact table
-            if _table_exists(cur, "contact") and not _column_exists(cur, "contact", "category"):
-                cur.execute("ALTER TABLE contact ADD COLUMN category TEXT NOT NULL DEFAULT 'main'")
-            current_version = 1
+        for version in sorted(MIGRATIONS):
+            if version > current_version:
+                MIGRATIONS[version](cur)
+                current_version = version
 
         _set_schema_version(cur, current_version)
         conn.commit()

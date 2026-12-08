@@ -1,13 +1,21 @@
 # 当前会话状态（Session）
 
 > **Agent**: Kimi Code CLI  
-> **日期**: 2026-04-26  
-> **任务**: 目录结构优化 + 文档同步  
+> **日期**: 2026-12-08  
+> **任务**: need_improve.md 待改进项处理（第 2 轮）  
 
 ## 本次会话目标
 
-1. ✅ 目录结构优化：`cv_app/templates/` 提取、 `docs/` 归档、`init_db.py` 合并到 `main.py --init-db`
-2. ✅ 根目录 Markdown 文件同步更新
+1. ✅ `Contact.id` 改为 `Optional[int] = None` 并移至字段末尾（全部构造点为关键字传参，无影响）
+2. ✅ `init_schema()` 迁移逻辑拆分为"每版本一个函数 + `MIGRATIONS` 注册表"结构
+3. ✅ 新增 2 个用例（Contact 缺省 id、init_schema 幂等），全量 66 个 pytest 用例通过
+
+### 上一轮（同日）
+
+1. ✅ 删除 `database.py` 中无调用方的 legacy `get_connection()`
+2. ✅ `main.py --init-db` 增加 `--force` 保护：表非空时拒绝清空，且清空后重置 `sqlite_sequence`
+3. ✅ 新增 `tests/test_main_init_db.py`（3 个用例）
+4. ✅ 容器 venv 迁移到 `.venv-container/`（host 的 `.venv` 与容器隔离），约定记录于 `AGENTS.md`
 
 ## 当前工作上下文
 
@@ -29,12 +37,14 @@
 | 详情页组件 | `cv_app/widgets/detail_view.py` |
 | 工作经历面板 | `cv_app/widgets/experience_panel.py` |
 | 其他信息面板 | `cv_app/widgets/other_panel.py` |
-| 测试脚本 | `tests/`（61 个用例） |
+| 测试脚本 | `tests/`（66 个用例） |
 
 ## 上一次讨论内容
 
-- 目录结构优化已完成：模板外置、文档归档、CLI 入口统一
-- 全部 61 个 pytest 测试通过
+- need_improve.md 第 2 轮两条待改进项完成：Contact.id 可选化、迁移注册表拆分
+- 条目2 的 schema_version 追踪此前已存在，本次只完成迁移函数拆分
+- 范围外建议已记录到 need_improve.md"未来可选增强"：其余三个模型的 id 同样可选化
+- 测试总数：66 个用例全部通过
 
 ## 待确认事项
 
@@ -58,8 +68,8 @@ python main.py --pdf resume.pdf
 # TUI 浏览器模式
 python main.py --tui-web --port 8000
 
-# 初始化数据库
-python main.py --init-db
+# 初始化数据库（表非空时需 --force 确认覆盖）
+python main.py --init-db [--force]
 
 # AI 筛选测试
 python tests/ai_screening_test.py

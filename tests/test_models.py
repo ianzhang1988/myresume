@@ -21,6 +21,11 @@ class TestContact:
         c = Contact(id=2, type="GitHub", value="https://github.com/alice", sort_order=1, category="link")
         assert c.category == "link"
 
+    def test_contact_id_optional(self):
+        """id 可省略（数据库 AUTOINCREMENT），默认 None。"""
+        c = Contact(type="Email", value="test@example.com", sort_order=0)
+        assert c.id is None
+
 
 class TestIntro:
     def test_intro_basic_creation(self):

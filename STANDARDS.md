@@ -28,7 +28,8 @@
   - `link` → 可点击链接（LinkedIn、GitHub 等）
   - `name` → 姓名（大号渲染）
 - `sort_order` 控制显示顺序，0 为最先
-- `python main.py --init-db` 每次执行前 `DELETE FROM` 清空表，避免脏数据
+- `python main.py --init-db` 在表非空时拒绝执行，需加 `--force` 确认覆盖（防止误删数据）
+- `--init-db` 清空表的同时重置 `sqlite_sequence` 自增计数器，避免脏数据与 id 漂移
 
 ## 测试策略
 

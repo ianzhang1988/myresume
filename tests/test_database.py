@@ -38,6 +38,18 @@ class TestSchemaVersion:
         assert row is not None
         assert row[0] == 1
 
+    def test_init_schema_idempotent(self, temp_db):
+        """重复执行 init_schema() 不改变版本与表结构。"""
+        init_schema()
+        init_schema()
+        conn = sqlite3.connect(temp_db)
+        cur = conn.cursor()
+        version = cur.execute("SELECT version FROM schema_version").fetchone()[0]
+        columns = {row[1] for row in cur.execute("PRAGMA table_info(contact)").fetchall()}
+        conn.close()
+        assert version == 1
+        assert "category" in columns
+
 
 class TestGetContacts:
     def test_returns_contact_objects(self, temp_db):

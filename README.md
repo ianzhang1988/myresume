@@ -45,7 +45,7 @@ CV/
 # 1. 安装依赖
 pip install -r requirements.txt
 
-# 2. 初始化数据库
+# 2. 初始化数据库（表非空时需加 --force 确认覆盖）
 python main.py --init-db
 
 # 3. 各模式启动

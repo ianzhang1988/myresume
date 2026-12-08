@@ -60,11 +60,31 @@ SAMPLE_DATA = {
 }
 
 
-def insert_sample_data():
+TABLES = ["contact", "intro", "experience", "other_info"]
+
+
+def insert_sample_data(force: bool = False):
     with get_db() as conn:
         cur = conn.cursor()
-        for table in ["contact", "intro", "experience", "other_info"]:
+
+        if not force:
+            for table in TABLES:
+                count = cur.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                if count > 0:
+                    raise RuntimeError(
+                        f"表 {table} 已有 {count} 条数据。为避免误删，请使用 --force 确认覆盖。"
+                    )
+
+        for table in TABLES:
             cur.execute(f"DELETE FROM {table}")
+
+        # 重置自增计数器（sqlite_sequence 仅在 AUTOINCREMENT 表插入过数据后才存在）
+        seq_exists = cur.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+        ).fetchone()
+        if seq_exists:
+            placeholders = ", ".join("?" for _ in TABLES)
+            cur.execute(f"DELETE FROM sqlite_sequence WHERE name IN ({placeholders})", TABLES)
 
         for table, rows in SAMPLE_DATA.items():
             if table == "contact":
@@ -99,6 +119,7 @@ def main():
     parser.add_argument("--edit", action="store_true", help="Launch web editor to edit resume data")
     parser.add_argument("--tui-web", action="store_true", help="Serve TUI app in browser via textual serve")
     parser.add_argument("--init-db", action="store_true", help="Initialize database with sample data")
+    parser.add_argument("--force", action="store_true", help="With --init-db: overwrite existing data (required when tables are not empty)")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Web server host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=None, help="Web server port (viewer/tui-web default: 8080, editor default: 5000)")
     args = parser.parse_args()
@@ -106,7 +127,11 @@ def main():
     if args.init_db:
         os.makedirs(os.path.join(os.path.dirname(__file__), "cv_data"), exist_ok=True)
         init_schema()
-        insert_sample_data()
+        try:
+            insert_sample_data(force=args.force)
+        except RuntimeError as e:
+            print(f"Error: {e}")
+            sys.exit(1)
         print("Database initialized with sample data.")
         return
 

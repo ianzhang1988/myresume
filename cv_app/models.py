@@ -4,11 +4,11 @@ from typing import Optional
 
 @dataclass
 class Contact:
-    id: int
     type: str
     value: str
     sort_order: int
     category: str = "main"  # 'main' or 'link'
+    id: Optional[int] = None  # 数据库 AUTOINCREMENT，写入 DAO 时可省略
 
 
 @dataclass
