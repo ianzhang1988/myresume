@@ -39,3 +39,4 @@ uv pip install --python .venv-container/bin/python -r requirements.txt \
 - [STANDARDS.md](STANDARDS.md) — 编码规范与工作约定
 - [need_improve.md](need_improve.md) — 待改进项与改进流程要求
 - [SESSION.md](SESSION.md) — 当前会话上下文（每次会话后更新）
+- [docs/testing-guidelines.md](docs/testing-guidelines.md) — 测试编写指导原则（写/改测试前必读）

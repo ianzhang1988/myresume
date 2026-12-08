@@ -36,9 +36,11 @@
 | 类型 | 方式 | 位置 |
 |---|---|---|
 | 手动冒烟测试 | `python main.py` 各模式跑一遍 | 本地 |
-| 单元测试 | pytest（61 个用例） | `tests/` |
+| 单元测试 | pytest（66 个用例） | `tests/` |
 | AI 筛选验证 | `tests/ai_screening_test.py` | 自动化 |
 | 一致性测试 | `tests/test_database.py` 等 | 自动化 |
+
+写/改测试前必读 [docs/testing-guidelines.md](docs/testing-guidelines.md)，提交前按其质检清单自查。
 
 ## 安全红线
 
