@@ -2,9 +2,20 @@
 
 > **Agent**: Kimi Code CLI  
 > **日期**: 2026-12-09  
-> **任务**: 变体功能实施 · 第 1 步（数据层 + 服务层）  
+> **任务**: 变体功能实施 · 第 1+2 步（数据层/服务层 + 出口层）  
 
-## 本次会话目标（实施：变体第 1 步）
+## 本次会话目标（实施：变体第 2 步，已提交第 1 步 87b5268）
+
+1. ✅ Web 查看器 `GET /variant/<id>`（复用模板 + 顶部横幅，未知 id 404；`/` 永远 master）
+2. ✅ `export_pdf`/`_prepare_html` 透传 variant_id；CLI `--pdf out.pdf --variant <name>`
+3. ✅ CLI `variant` 子命令组：create / apply / list / delete / **show**
+4. ✅ 指导链闭环（用户拍板增补）：`variant show` 提供 origin_row_id 寻址；
+   新建 `docs/variant-workflow.md`（changes.json schema + 五步工作流，单一出处）；
+   create 输出 = show 指引 + 两份必读文档路径 + schema 骨架 + apply 模板
+5. ✅ 测试 118 → 134 全绿（CLI 哨兵 10 例、viewer 变体端点 3 例、PDF 变体 HTML 1 例、
+   get_variant_rows 1 例、show/文档输出契约）；真实库端到端冒烟通过（建→show→apply→PDF→删）
+
+## 上一轮：变体第 1 步（数据层 + 服务层）
 
 1. ✅ migration 2：`variant` 表 + 三表加 `variant_id`/`origin_row_id`（基础建表脚本同步最新，旧库走 MIGRATIONS 升级）
 2. ✅ 三个 getter 加 `variant_id=None` 参数（默认 `WHERE variant_id IS NULL`，现有调用方零改动）
@@ -67,13 +78,13 @@
 
 ## 上一次讨论内容
 
-- 变体第 1 步（数据层+服务层）实施完毕，真实库已迁移 v2，118 全绿
-- 实施队列剩余：变体第 2 步（CLI `variant` 子命令 + `--pdf --variant` + `/variant/<id>` 端点）→ 第 3 步（编辑器 /variants + diff + ?next=）→ 解析层 P1/P3 → 编辑器静态提示+指导按钮
+- 变体第 1+2 步完成：agent 工作流（贴 JD → show → changes.json → apply → 导出）已可实际跑通
+- 实施队列剩余：变体第 3 步（编辑器 /variants + diff + ?next=）→ 解析层 P1/P3 → 编辑器静态提示+指导按钮
 - 用户作业：把真实工作经历填进 master 库（当前仍是 seed 数据）
 
 ## 待确认事项
 
-- [ ] 变体第 1 步改动是否提交 git
+- [ ] 变体第 2 步改动是否提交 git
 - [ ] host 侧 `.venv` 重建（`rm -rf .venv && uv sync`）是否已执行
 - [ ] `reviews/design_decisions.md` 22 条是否过一遍或宣告关闭
 - [ ] Web Viewer 是否做移动端响应式适配
@@ -95,6 +106,13 @@ python main.py --pdf resume.pdf
 
 # TUI 浏览器模式
 python main.py --tui-web --port 8000
+
+# 变体管理（agent 工作流，详见 docs/variant-workflow.md）
+python main.py variant create --name 公司-岗位 --company X --role Y --jd-file jd.txt
+python main.py variant show 公司-岗位
+python main.py variant apply 公司-岗位 changes.json
+python main.py variant list / delete 公司-岗位
+python main.py --pdf out.pdf --variant 公司-岗位
 
 # 初始化数据库（表非空时需 --force 确认覆盖）
 python main.py --init-db [--force]

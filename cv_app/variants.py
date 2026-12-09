@@ -255,6 +255,26 @@ def list_variants() -> list:
     return variants
 
 
+def get_variant_rows(variant_id: int) -> dict:
+    """变体三表全部行（含 origin_row_id），供 `variant show` 使用。
+
+    agent 写 changes.json 前用它获取行寻址信息（origin_row_id）与当前内容。
+    返回 {table: [{"variant_row_id", "origin_row_id", ...业务列}]}。
+    """
+    get_variant(variant_id)  # 不存在则抛 ValueError
+    result = {}
+    with get_db() as conn:
+        for table in VARIANT_TABLES:
+            cols = _TABLE_COLUMNS[table]
+            rows = conn.execute(
+                f"SELECT id AS variant_row_id, origin_row_id, {', '.join(cols)} "
+                f"FROM {table} WHERE variant_id = ? ORDER BY sort_order, id",
+                (variant_id,),
+            ).fetchall()
+            result[table] = [dict(r) for r in rows]
+    return result
+
+
 def _variant_text(conn, variant_id: int) -> str:
     """拼接变体三表全部文本内容，供关键词复验。"""
     parts = []

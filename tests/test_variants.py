@@ -369,6 +369,29 @@ def test_list_variants_reports_change_count(temp_db):
     assert variants["v2"]["change_count"] == 0
 
 
+# ---------- get_variant_rows（variant show 数据源） ----------
+
+def test_get_variant_rows_returns_origin_ids_and_content(temp_db):
+    """agent 写 changes.json 的行寻址来源：origin_row_id 与当前内容齐全。
+
+    拦住：show 漏 origin_row_id（agent 无法构造 updates）或漏字段。
+    """
+    from cv_app.variants import get_variant_rows
+
+    vid = create_variant("v1")
+    rows = get_variant_rows(vid)
+    assert set(rows) == set(VARIANT_TABLES)
+    master_ids = {
+        r["id"] for r in _query(temp_db, "SELECT id FROM experience WHERE variant_id IS NULL")
+    }
+    assert {r["origin_row_id"] for r in rows["experience"]} == master_ids
+    for r in rows["experience"]:
+        assert {"variant_row_id", "origin_row_id", "period", "company",
+                "summary", "detail_markdown", "sort_order"} <= set(r)
+    with pytest.raises(ValueError):
+        get_variant_rows(999999)
+
+
 # ---------- 编辑器主页 master 过滤 ----------
 
 def test_editor_index_hides_variant_rows(temp_db):

@@ -1,9 +1,10 @@
 import os
 import markdown as md_lib
-from flask import Flask, render_template_string
+from flask import Flask, render_template_string, abort
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 from .models import RenderedExperience, RenderedOtherInfo
 from .text_utils import strip_duplicate_heading
+from . import variants as variants_service
 
 
 def _split_name(contacts):
@@ -27,8 +28,8 @@ def _load_template(name: str) -> str:
         return f.read()
 
 
-@app.route("/")
-def view():
+def _render(variant_id=None, banner=None):
+    """组装简历数据并渲染页面；variant_id=None 渲染 master。"""
     contacts = get_contacts()
     name, contact_others = _split_name(contacts)
     main_contacts = []
@@ -41,9 +42,9 @@ def view():
             website = c
         else:
             main_contacts.append(c)
-    intros = get_intros()
-    experiences = get_experiences()
-    others = get_other_infos()
+    intros = get_intros(variant_id=variant_id)
+    experiences = get_experiences(variant_id=variant_id)
+    others = get_other_infos(variant_id=variant_id)
 
     basic_html = ""
     skills_html = ""
@@ -86,7 +87,28 @@ def view():
         skills_html=skills_html,
         experiences=rendered_experiences,
         others=rendered_others,
+        banner=banner,
     )
+
+
+@app.route("/")
+def view():
+    """主简历（master），永远不含变体内容。"""
+    return _render()
+
+
+@app.route("/variant/<int:variant_id>")
+def view_variant(variant_id):
+    """变体直达端点（无导航入口），顶部横幅防看错版本。"""
+    try:
+        variant = variants_service.get_variant(variant_id)
+    except ValueError:
+        abort(404)
+    parts = [p for p in (variant.get("company"), variant.get("role")) if p]
+    banner = f"变体：{variant['name']}"
+    if parts:
+        banner += f"（{' / '.join(parts)}）"
+    return _render(variant_id=variant_id, banner=banner)
 
 
 def run_viewer(host="127.0.0.1", port=8080, debug=False):

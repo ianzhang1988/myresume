@@ -111,7 +111,8 @@ class TestPdfDispatch:
         """--pdf out.pdf --full-detail：export_pdf 以 (path, full_detail=True) 被调用。"""
         calls = []
         monkeypatch.setattr(
-            main, "export_pdf", lambda path, full_detail=False: calls.append((path, full_detail))
+            main, "export_pdf",
+            lambda path, full_detail=False, variant_id=None: calls.append((path, full_detail)),
         )
         _set_argv(monkeypatch, "--pdf", "out.pdf", "--full-detail")
 
@@ -133,6 +134,150 @@ class TestPdfDispatch:
             main.main()
         assert exc.value.code == 1
         assert tui_calls == []
+
+
+class TestVariantCLI:
+    """variant 子命令：全部为服务层薄壳，哨兵断言参数透传与输出契约。"""
+
+    def test_create_reads_jd_and_prints_guidance(self, monkeypatch, tmp_path, capsys):
+        """create：jd 文件内容透传服务层；输出含两份必读文档路径 + schema 骨架 + apply 模板。
+
+        拦住：跨会话 agent 拿不到操作手册（输出是唯一入口）。
+        """
+        jd = tmp_path / "jd.txt"
+        jd.write_text("JD 原文内容", encoding="utf-8")
+        calls = []
+        monkeypatch.setattr(
+            main.variants_service, "create_variant",
+            lambda name, company=None, role=None, jd_text=None, note=None:
+                calls.append({"name": name, "company": company, "role": role,
+                              "jd_text": jd_text, "note": note}) or 7,
+        )
+        _set_argv(monkeypatch, "variant", "create", "--name", "acme-be",
+                  "--company", "Acme", "--role", "后端", "--jd-file", str(jd))
+        main.main()
+
+        assert calls == [{"name": "acme-be", "company": "Acme", "role": "后端",
+                          "jd_text": "JD 原文内容", "note": None}]
+        out = capsys.readouterr().out
+        assert "docs/ai-screening-guide.md" in out
+        assert "docs/variant-workflow.md" in out
+        assert "origin_row_id" in out  # schema 骨架
+        assert "variant show acme-be" in out
+        assert "variant apply acme-be changes.json" in out
+
+    def test_create_unreadable_jd_file_exits(self, monkeypatch):
+        _set_argv(monkeypatch, "variant", "create", "--name", "x",
+                  "--jd-file", "/nonexistent/jd.txt")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+
+    def test_show_prints_origin_ids_and_content(self, monkeypatch, capsys):
+        """show：agent 写 changes.json 的行寻址来源，必须打出 origin_row_id 与字段值。"""
+        monkeypatch.setattr(main.variants_service, "get_variant",
+                            lambda ref: {"id": 3, "name": "x"})
+        monkeypatch.setattr(
+            main.variants_service, "get_variant_rows",
+            lambda vid: {"experience": [{"variant_row_id": 9, "origin_row_id": 5,
+                                         "period": "p", "company": "c",
+                                         "summary": "s", "detail_markdown": "d"}]},
+        )
+        _set_argv(monkeypatch, "variant", "show", "x")
+        main.main()
+        out = capsys.readouterr().out
+        assert "origin_row_id=5" in out
+        assert "summary: s" in out
+
+    def test_apply_passes_changes_and_prints_keyword_check(self, monkeypatch, tmp_path, capsys):
+        monkeypatch.setattr(main.variants_service, "get_variant",
+                            lambda ref: {"id": 3, "name": "x"})
+        received = []
+
+        def _fake_apply(vid, changes):
+            received.append((vid, changes))
+            return {"applied": [{"table": "experience", "origin_row_id": 5,
+                                 "field": "summary", "reason": "对齐 JD"}],
+                    "keyword_check": [{"keyword": "K8s", "found": False}]}
+
+        monkeypatch.setattr(main.variants_service, "apply_changes", _fake_apply)
+        changes_file = tmp_path / "changes.json"
+        changes_file.write_text('{"updates": [], "keywords": ["K8s"]}', encoding="utf-8")
+        _set_argv(monkeypatch, "variant", "apply", "x", str(changes_file))
+        main.main()
+
+        assert received == [(3, {"updates": [], "keywords": ["K8s"]})]
+        out = capsys.readouterr().out
+        assert "experience" in out and "❌" in out
+
+    @pytest.mark.parametrize("content", [None, "{not json"])
+    def test_apply_bad_changes_file_exits(self, monkeypatch, tmp_path, content):
+        """changes.json 不存在或非法 JSON → exit 1（不进入服务层）。"""
+        monkeypatch.setattr(main.variants_service, "get_variant",
+                            lambda ref: {"id": 3, "name": "x"})
+        path = tmp_path / "changes.json"
+        if content is not None:
+            path.write_text(content, encoding="utf-8")
+        _set_argv(monkeypatch, "variant", "apply", "x", str(path))
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+
+    def test_list_prints_variants(self, monkeypatch, capsys):
+        monkeypatch.setattr(
+            main.variants_service, "list_variants",
+            lambda: [{"name": "acme-be", "company": "Acme", "role": None,
+                      "change_count": 2, "created_at": "2026-12-09"}],
+        )
+        _set_argv(monkeypatch, "variant", "list")
+        main.main()
+        out = capsys.readouterr().out
+        assert "acme-be" in out and "2" in out
+
+    def test_delete_unknown_variant_exits(self, monkeypatch):
+        def _raise(ref):
+            raise ValueError(f"变体不存在: {ref}")
+
+        monkeypatch.setattr(main.variants_service, "get_variant", _raise)
+        _set_argv(monkeypatch, "variant", "delete", "ghost")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+
+
+class TestPdfVariantDispatch:
+    def test_pdf_with_variant_passes_variant_id(self, monkeypatch):
+        monkeypatch.setattr(main.variants_service, "get_variant",
+                            lambda ref: {"id": 5, "name": "acme"})
+        calls = []
+        monkeypatch.setattr(
+            main, "export_pdf",
+            lambda path, full_detail=False, variant_id=None:
+                calls.append((path, full_detail, variant_id)),
+        )
+        _set_argv(monkeypatch, "--pdf", "out.pdf", "--variant", "acme")
+        main.main()
+        assert calls == [("out.pdf", False, 5)]
+
+    def test_pdf_unknown_variant_exits_without_export(self, monkeypatch):
+        def _raise(ref):
+            raise ValueError(f"变体不存在: {ref}")
+
+        monkeypatch.setattr(main.variants_service, "get_variant", _raise)
+        export_calls = []
+        monkeypatch.setattr(main, "export_pdf", lambda *a, **k: export_calls.append(1))
+        _set_argv(monkeypatch, "--pdf", "out.pdf", "--variant", "ghost")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+        assert export_calls == []
+
+    def test_variant_without_pdf_exits(self, monkeypatch):
+        """--variant 单独使用（不带 --pdf）无意义 → exit 1。"""
+        _set_argv(monkeypatch, "--variant", "acme")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
 
 
 class TestTuiWebErrors:

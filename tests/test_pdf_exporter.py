@@ -89,6 +89,29 @@ class TestPrepareHtml:
         assert "<img" not in pdf_html.lower(), "PDF 含图片，AI 无法解析"
         assert "position:absolute" not in pdf_html.lower(), "PDF 含绝对定位，AI 难以解析"
 
+    def test_prepare_html_with_variant_id(self, temp_db):
+        """--pdf --variant 的数据源：变体 HTML 含变体改动、不含 master 原文；master 不受污染。
+
+        拦住：导出错数据源（投出去的简历是 master 而非定制版）。
+        """
+        from cv_app.variants import apply_changes, create_variant
+
+        vid = create_variant("v-pdf")
+        conn = sqlite3.connect(temp_db)
+        origin, old_summary = conn.execute(
+            "SELECT id, summary FROM experience WHERE variant_id IS NULL ORDER BY id LIMIT 1"
+        ).fetchone()
+        conn.close()
+        apply_changes(vid, {"updates": [
+            {"table": "experience", "origin_row_id": origin,
+             "field": "summary", "value": "PDF_VARIANT_MARKER 改写"},
+        ]})
+
+        variant_html = _prepare_html(variant_id=vid)
+        assert "PDF_VARIANT_MARKER" in variant_html
+        assert old_summary not in variant_html
+        assert "PDF_VARIANT_MARKER" not in _prepare_html()
+
     def test_prepare_html_strips_duplicate_heading(self, temp_db):
         """渲染层接线：_prepare_html 应真的调用 strip（纯函数测试拦不住"忘了调用"）。"""
         conn = sqlite3.connect(temp_db)

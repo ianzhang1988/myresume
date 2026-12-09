@@ -34,6 +34,7 @@
     pre { background: #f4f4f4; padding: 10px; border-radius: 4px; overflow-x: auto; }
     blockquote { margin: 8px 0; padding-left: 12px; border-left: 4px solid #ddd; color: #666; }
     .toggle-icon { display: inline-block; width: 14px; text-align: center; margin-right: 4px; }
+    .variant-banner { background: #fff8e1; border: 1px solid #f0c36d; color: #7a5c00; border-radius: 8px; padding: 10px 16px; margin-bottom: 20px; font-size: 14px; }
     .section-contact { min-height: 80px; }
     .section-intro { min-height: 120px; }
     .section-experience { min-height: 300px; }
@@ -42,6 +43,9 @@
 </head>
 <body>
   <div class="container">
+    {% if banner %}
+    <div class="variant-banner">{{ banner }}</div>
+    {% endif %}
     <div class="card section-contact">
       <h1>{{ name }}</h1>
       <div class="contact-bar">

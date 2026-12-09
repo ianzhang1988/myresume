@@ -199,12 +199,15 @@ PDF_TEMPLATE = """<!doctype html>
 """
 
 
-def _prepare_html(full_detail: bool = False) -> str:
-    """Fetch resume data, render markdown to HTML, and return the complete HTML string."""
+def _prepare_html(full_detail: bool = False, variant_id=None) -> str:
+    """Fetch resume data, render markdown to HTML, and return the complete HTML string.
+
+    variant_id=None 导出 master；传入 variant id 则导出该变体快照。
+    """
     contacts = get_contacts()
-    intros = get_intros()
-    experiences = get_experiences()
-    others = get_other_infos()
+    intros = get_intros(variant_id=variant_id)
+    experiences = get_experiences(variant_id=variant_id)
+    others = get_other_infos(variant_id=variant_id)
 
     # Split contacts
     name = ""
@@ -266,9 +269,9 @@ def _prepare_html(full_detail: bool = False) -> str:
     )
 
 
-def export_pdf(output_path: str, full_detail: bool = False) -> None:
+def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> None:
     """Export resume to PDF using PyMuPDF Story API."""
-    html = _prepare_html(full_detail=full_detail)
+    html = _prepare_html(full_detail=full_detail, variant_id=variant_id)
 
     story = fitz.Story(html=html)
     writer = fitz.DocumentWriter(output_path)

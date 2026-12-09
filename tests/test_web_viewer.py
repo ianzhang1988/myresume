@@ -34,6 +34,50 @@ def _find_hidden_divs(html: str) -> list[str]:
     return hidden
 
 
+class TestVariantView:
+    """变体直达端点：/variant/<id> 渲染变体快照 + 横幅；/ 永远是 master。"""
+
+    def _make_variant_with_marker(self, temp_db):
+        from cv_app.variants import apply_changes, create_variant
+
+        vid = create_variant("acme-be", company="Acme", role="后端")
+        origin = _query_values(
+            temp_db,
+            "SELECT id FROM experience WHERE variant_id IS NULL ORDER BY id LIMIT 1",
+        )[0]
+        apply_changes(vid, {"updates": [
+            {"table": "experience", "origin_row_id": origin,
+             "field": "summary", "value": "VARIANT_MARKER 内容"},
+        ]})
+        return vid, origin
+
+    def test_variant_endpoint_shows_variant_content_with_banner(self, client, temp_db):
+        """拦住：变体端点渲染错数据源（拿成 master）或漏横幅（用户看错版本）。"""
+        vid, origin = self._make_variant_with_marker(temp_db)
+        master_summary = _query_values(
+            temp_db, "SELECT summary FROM experience WHERE id = ?", (origin,)
+        )[0]
+
+        resp = client.get(f"/variant/{vid}")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert "VARIANT_MARKER" in html
+        assert master_summary not in html
+        assert "变体：acme-be" in html
+
+    def test_index_stays_master_without_banner(self, client, temp_db):
+        """拦住：变体内容泄漏进主查看页。"""
+        self._make_variant_with_marker(temp_db)
+        resp = client.get("/")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert "VARIANT_MARKER" not in html
+        assert "变体：" not in html
+
+    def test_variant_endpoint_404_for_unknown_id(self, client):
+        assert client.get("/variant/99999").status_code == 404
+
+
 class TestView:
     def test_view_renders_resume_data(self, client):
         """一次 GET 覆盖主要数据渲染：姓名/公司/other 标题/summary markdown。"""
