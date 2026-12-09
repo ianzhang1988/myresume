@@ -125,9 +125,10 @@ def main():
     parser.add_argument("--port", type=int, default=None, help="Web server port (viewer/tui-web default: 8080, editor default: 5000)")
     args = parser.parse_args()
 
+    # 所有命令共享：启动即保证 schema 最新（幂等，旧库自动迁移）
+    init_schema()
+
     if args.init_db:
-        os.makedirs(os.path.join(os.path.dirname(__file__), "cv_data"), exist_ok=True)
-        init_schema()
         try:
             insert_sample_data(force=args.force)
         except RuntimeError as e:

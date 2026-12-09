@@ -2,6 +2,7 @@ import os
 import sqlite3
 from flask import Flask, render_template_string, request, redirect, url_for, flash
 from .database import get_db
+from .database import VARIANT_TABLES as _VARIANT_TABLES
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)
@@ -57,7 +58,13 @@ def index():
     with get_db() as db:
         data = {}
         for table_name in TABLE_SCHEMAS:
-            rows = db.execute(f"SELECT * FROM {table_name} ORDER BY sort_order, id").fetchall()
+            # 主页只展示 master 行；变体行由 /variants 系列页面管理
+            if table_name in _VARIANT_TABLES:
+                rows = db.execute(
+                    f"SELECT * FROM {table_name} WHERE variant_id IS NULL ORDER BY sort_order, id"
+                ).fetchall()
+            else:
+                rows = db.execute(f"SELECT * FROM {table_name} ORDER BY sort_order, id").fetchall()
             data[table_name] = [dict(r) for r in rows]
     return render_template_string(_load_template("editor_index.html"), schemas=TABLE_SCHEMAS, data=data)
 

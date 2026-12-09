@@ -16,6 +16,13 @@ def _set_argv(monkeypatch, *argv):
     monkeypatch.setattr(sys, "argv", ["main.py", *argv])
 
 
+@pytest.fixture(autouse=True)
+def _no_real_db(monkeypatch):
+    """main() 启动时会自动 init_schema()（旧库自动迁移）；本模块全部哨兵化，
+    绝不触碰真实 cv_data/resume.db。"""
+    monkeypatch.setattr(main, "init_schema", lambda: None)
+
+
 class _FakeTuiWebServer:
     """textual_serve Server 哨兵：记录构造参数，serve() 空转。"""
 
@@ -59,16 +66,15 @@ class TestInitDbDispatch:
         main.main()
         assert calls == [expected_force]
 
-    def test_init_db_creates_cv_data_dir(self, monkeypatch):
-        """--init-db 会创建 cv_data 目录（makedirs 被调用且路径含 cv_data）。"""
-        made = []
-        monkeypatch.setattr("os.makedirs", lambda path, **k: made.append(path))
-        monkeypatch.setattr(main, "init_schema", lambda: None)
-        monkeypatch.setattr(main, "insert_sample_data", lambda force=False: None)
-        _set_argv(monkeypatch, "--init-db")
+    def test_main_runs_init_schema_before_dispatch(self, monkeypatch):
+        """自动迁移契约：任何命令分派前都先跑 init_schema（旧库启动即升级）。"""
+        calls = []
+        monkeypatch.setattr(main, "init_schema", lambda: calls.append(1))
+        monkeypatch.setattr(main, "run_viewer", lambda **kw: None)
+        _set_argv(monkeypatch, "--web")
 
         main.main()
-        assert made and all("cv_data" in p for p in made)
+        assert calls == [1]
 
 
 class TestPortDispatch:

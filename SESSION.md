@@ -2,16 +2,27 @@
 
 > **Agent**: Kimi Code CLI  
 > **日期**: 2026-12-09  
-> **任务**: AI 筛选可见内容策略设计（指南文档 + 变体功能设计）  
+> **任务**: 变体功能实施 · 第 1 步（数据层 + 服务层）  
 
-## 本次会话目标（下半场：设计讨论）
+## 本次会话目标（实施：变体第 1 步）
+
+1. ✅ migration 2：`variant` 表 + 三表加 `variant_id`/`origin_row_id`（基础建表脚本同步最新，旧库走 MIGRATIONS 升级）
+2. ✅ 三个 getter 加 `variant_id=None` 参数（默认 `WHERE variant_id IS NULL`，现有调用方零改动）
+3. ✅ 新建 `cv_app/variants.py` 服务层：`create_variant` / `apply_changes`（含关键词复验、单事务回滚、幂等）/ `delete_variant` / `get_variant` / `list_variants` / `get_diff`
+4. ✅ 编辑器主页 master 过滤（与 migration 同批）
+5. ✅ **计划外必要修复**：`main()` 启动时无条件 `init_schema()`（自动迁移）——否则真实旧库上 getter 的 `WHERE variant_id IS NULL` 会直接报错；`init_schema` 内部自建父目录；真实库已迁移至 v2（备份 /tmp/resume.db.bak）
+6. ✅ 测试 100 → 118 全绿：新增 test_variants.py 15 例；test_database.py 版本断言改为 `max(MIGRATIONS)` 版本无关化；test_main_cli.py 加 autouse 哨兵（防 main() 自动迁移触碰真实库）
+
+## 上一轮：设计讨论（已全部拍板落档）
 
 1. ✅ `docs/ai-screening-guide.md`：零风险有效做法指南（四层模型、断言式 Summary、禁用项）
 2. ✅ 变体（variant）功能全套设计拍板：快照式（migration 2）、服务层 `variants.py` + CLI（agent 不直改数据库）、create/apply 两步、create 输出带指南指引、编辑器 diff 页 + 删除 + ?next= 精修、`/variant/<id>` 端点、`--pdf --variant`
 3. ✅ 解析层拍板：P1+P3 合并修（模板拆 Summary/Skills 单栏）、P2 不改
 4. ✅ 编辑器静态提示 + 写作指导按钮设计落档
-5. ⏳ `--check-jd` 存废待拍板（最新提案：全删，机械价值收编为 variant apply 内置复验）
+5. ✅ `--check-jd` 已全删（机械价值收编为 variant apply 内置关键词复验，本次已实现）
 6. 全部设计细节见 `reviews/tmp_design_notes.md`（单一出处）
+
+## 设计讨论细节（上一轮）
 
 ## 上半场：隐形文字功能下线（已完成）
 
@@ -32,7 +43,7 @@
 
 ## 当前工作上下文
 
-- **主分支**: `main`
+- **主分支**: `master`（git 实际分支；此前误记 main）
 - **数据库**: `cv_data/resume.db`（已初始化含 seed 数据）
 - **Python**: 3.13
 - **关键依赖**: Textual 8.2.8, Flask, PyMuPDF 2.2（实装版本，文档只写大版本）
@@ -46,26 +57,23 @@
 | Web 查看器 | `cv_app/web_viewer.py` |
 | Web 编辑器 | `cv_app/web_editor.py` |
 | 数据库 | `cv_app/database.py` |
+| 变体服务层 | `cv_app/variants.py` |
 | 文本工具（标题去重） | `cv_app/text_utils.py` |
 | HTML 模板 | `cv_app/templates/` |
 | 详情页组件 | `cv_app/widgets/detail_view.py` |
 | 工作经历面板 | `cv_app/widgets/experience_panel.py` |
 | 其他信息面板 | `cv_app/widgets/other_panel.py` |
-| 测试脚本 | `tests/`（10 文件 100 个用例，含 TUI pilot、CLI 分派、旧库升级、安全回归） |
+| 测试脚本 | `tests/`（11 文件 118 个用例，含 TUI pilot、CLI 分派、旧库升级、变体服务层、安全回归） |
 
 ## 上一次讨论内容
 
-- 设计阶段基本闭环：变体功能 + 解析层修复 + 编辑器提示均已拍板落档
-- fix_list 已全部处理完：16 条已修（12-08）+ A2 ✅ / A3 🟡 / A4 ✅ / B3/B4 ✅（消解）/ C1/C2 🟡
-- 待补测清单清理：J1/J2、旧库 CHECK 两项随拍板作废（已标记）
-- **测试套件当前 115 过 1 红**（check-jd 原型遗留，拍板后处理）
-- 改动全部未提交 git
+- 变体第 1 步（数据层+服务层）实施完毕，真实库已迁移 v2，118 全绿
+- 实施队列剩余：变体第 2 步（CLI `variant` 子命令 + `--pdf --variant` + `/variant/<id>` 端点）→ 第 3 步（编辑器 /variants + diff + ?next=）→ 解析层 P1/P3 → 编辑器静态提示+指导按钮
+- 用户作业：把真实工作经历填进 master 库（当前仍是 seed 数据）
 
 ## 待确认事项
 
-- [ ] `--check-jd` 存废（最新提案：全删 + 复验收编进 variant apply）
-- [ ] 实施排期：变体功能 → 解析层 P1/P3 → 编辑器提示+按钮
-- [ ] 改动是否提交 git
+- [ ] 变体第 1 步改动是否提交 git
 - [ ] host 侧 `.venv` 重建（`rm -rf .venv && uv sync`）是否已执行
 - [ ] `reviews/design_decisions.md` 22 条是否过一遍或宣告关闭
 - [ ] Web Viewer 是否做移动端响应式适配

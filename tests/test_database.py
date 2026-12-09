@@ -1,15 +1,18 @@
 """Tests for cv_app.database."""
 
+import os
 import sqlite3
 import pytest
 import cv_app.database as db_module
 from cv_app.database import init_schema, get_contacts, get_intros, get_experiences, get_other_infos
 from cv_app.models import Contact, Intro, Experience, OtherInfo
 
+LATEST_VERSION = max(db_module.MIGRATIONS)
+
 
 class TestInitSchema:
     def test_init_schema_creates_tables_and_version(self, temp_db):
-        """建表齐全、contact 含 category 列、schema_version 推进到 1。"""
+        """建表齐全、contact 含 category 列、schema_version 推进到最新版本。"""
         conn = sqlite3.connect(temp_db)
         cur = conn.cursor()
         tables = {row[0] for row in cur.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -18,11 +21,11 @@ class TestInitSchema:
         conn.close()
         assert {"contact", "intro", "experience", "other_info"} <= tables
         assert "category" in columns
-        assert version == 1
+        assert version == LATEST_VERSION
 
     def test_legacy_db_upgrade_matches_new_schema(self, monkeypatch, tmp_path):
         """旧库（contact 无 category 列、无 schema_version 表）升级后与新库一致：
-        category 列出现、旧行迁移为 'main'、版本推进为 1。"""
+        category 列出现、旧行迁移为 'main'、版本推进到最新版本。"""
         path = str(tmp_path / "legacy.db")
         conn = sqlite3.connect(path)
         conn.execute(
@@ -47,7 +50,7 @@ class TestInitSchema:
         conn.close()
         assert "category" in columns
         assert row == ("old@example.com", "main")
-        assert version == 1
+        assert version == LATEST_VERSION
 
 
 class TestSchemaVersion:
@@ -58,7 +61,7 @@ class TestSchemaVersion:
         row = cur.fetchone()
         conn.close()
         assert row is not None
-        assert row[0] == 1
+        assert row[0] == LATEST_VERSION
 
     def test_init_schema_idempotent(self, temp_db):
         """重复执行 init_schema() 不改变版本与表结构。"""
@@ -69,7 +72,7 @@ class TestSchemaVersion:
         version = cur.execute("SELECT version FROM schema_version").fetchone()[0]
         columns = {row[1] for row in cur.execute("PRAGMA table_info(contact)").fetchall()}
         conn.close()
-        assert version == 1
+        assert version == LATEST_VERSION
         assert "category" in columns
 
     def test_set_schema_version_keeps_single_row(self, temp_db):
@@ -90,14 +93,14 @@ class TestSchemaVersion:
         def fake_migration(cursor):
             calls["count"] += 1
 
-        monkeypatch.setitem(db_module.MIGRATIONS, 2, fake_migration)
+        monkeypatch.setitem(db_module.MIGRATIONS, 999, fake_migration)
         db_module.init_schema()
         db_module.init_schema()
         assert calls["count"] == 1
         conn = sqlite3.connect(temp_db)
         version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
         conn.close()
-        assert version == 2
+        assert version == 999
 
 
 class TestCheckConstraints:
@@ -121,6 +124,13 @@ class TestCheckConstraints:
 
 
 class TestEmptyDb:
+    def test_init_schema_creates_missing_parent_dir(self, monkeypatch, tmp_path):
+        """DB 父目录不存在时 init_schema 自动创建（sqlite 不会自建目录）。"""
+        path = str(tmp_path / "nested" / "dir" / "x.db")
+        monkeypatch.setattr(db_module, "DB_PATH", path)
+        init_schema()
+        assert os.path.exists(path)
+
     def test_getters_return_empty_lists(self, monkeypatch, tmp_path):
         """空库（init_schema 后未 seed）各 getter 返回空列表而非抛错。"""
         path = str(tmp_path / "empty.db")
