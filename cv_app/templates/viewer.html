@@ -15,9 +15,6 @@
     h1 { text-align: center; margin: 0 0 10px; font-size: 28px; color: #222; }
     h2 { font-size: 20px; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-top: 0; color: #222; }
     h3 { font-size: 16px; margin: 12px 0 6px; color: #333; }
-    .intro-grid { display: flex; gap: 20px; }
-    .intro-col { flex: 1; }
-    @media (max-width: 640px) { .intro-grid { flex-direction: column; } }
     .item { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #eee; }
     .item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
     .item-header { font-weight: 600; font-size: 15px; color: #222; cursor: pointer; user-select: none; }
@@ -58,21 +55,19 @@
       {% endif %}
     </div>
 
+    {% if basic_html %}
     <div class="card section-intro">
-      <h2>Introduction</h2>
-      <div class="intro-grid">
-        {% if basic_html %}
-        <div class="intro-col">
-          {{ basic_html | safe }}
-        </div>
-        {% endif %}
-        {% if skills_html %}
-        <div class="intro-col">
-          {{ skills_html | safe }}
-        </div>
-        {% endif %}
-      </div>
+      <h2>Summary</h2>
+      {{ basic_html | safe }}
     </div>
+    {% endif %}
+
+    {% if skills_html %}
+    <div class="card section-intro">
+      <h2>Skills</h2>
+      {{ skills_html | safe }}
+    </div>
+    {% endif %}
 
     <div class="card section-experience">
       <h2>Work Experience</h2>

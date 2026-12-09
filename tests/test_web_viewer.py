@@ -90,6 +90,15 @@ class TestView:
         # summary 中 "**Backend**" 应渲染为 <strong>
         assert "<strong>Backend</strong>" in html
 
+    def test_summary_skills_single_column_sections(self, client):
+        """解析层 P1+P3（Web 端同步）：Summary/Skills 独立标题，无双栏 grid。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        assert "<h2>Summary</h2>" in html
+        assert "<h2>Skills</h2>" in html
+        assert "intro-grid" not in html
+        assert "<h2>Introduction</h2>" not in html
+
     def test_view_no_hidden_text(self, client):
         """隐形文字功能已下线（D11）：页面不得再出现隐藏载体 div。"""
         resp = client.get("/")

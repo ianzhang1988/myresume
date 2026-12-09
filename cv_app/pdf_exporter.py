@@ -65,15 +65,6 @@ PDF_TEMPLATE = """<!doctype html>
       color: #555;
       margin-bottom: 2pt;
     }
-    .intro-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    .intro-table td {
-      vertical-align: top;
-      width: 50%;
-      padding-right: 14pt;
-    }
     .item {
       margin-bottom: 10pt;
       padding-bottom: 8pt;
@@ -161,12 +152,13 @@ PDF_TEMPLATE = """<!doctype html>
   <div class="website-bar"><strong>{{ website.type }}</strong>: {{ website.value }}</div>
   {% endif %}
 
-  {% if basic_html or skills_html %}
-  <h2>Introduction</h2>
-  <table class="intro-table"><tr>
-    {% if basic_html %}<td>{{ basic_html | safe }}</td>{% endif %}
-    {% if skills_html %}<td>{{ skills_html | safe }}</td>{% endif %}
-  </tr></table>
+  {% if basic_html %}
+  <h2>Summary</h2>
+  {{ basic_html | safe }}
+  {% endif %}
+  {% if skills_html %}
+  <h2>Skills</h2>
+  {{ skills_html | safe }}
   {% endif %}
 
   {% if experiences %}

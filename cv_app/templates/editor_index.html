@@ -28,7 +28,7 @@
     .flash.success { background: #d4edda; color: #155724; }
     .flash.error { background: #f8d7da; color: #721c24; }
     .nav { margin-bottom: 20px; }
-    .nav a { color: #007bff; text-decoration: none; }
+    .nav a { color: #007bff; text-decoration: none; margin-right: 15px; }
     .md-toolbar { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
     .md-toolbar button { padding: 4px 10px; border: 1px solid #ccc; background: #f8f9fa; border-radius: 4px; cursor: pointer; font-size: 13px; line-height: 1.2; }
     .md-toolbar button:hover { background: #e9ecef; border-color: #999; }
@@ -47,7 +47,10 @@
 <body>
   <div class="container">
     <h1>📝 简历在线编辑器</h1>
-    <div class="nav"><a href="{{ url_for('variants_index') }}">📦 变体管理</a></div>
+    <div class="nav">
+      <a href="{{ url_for('variants_index') }}">📦 变体管理</a>
+      <a href="{{ url_for('guide') }}" target="_blank">📖 写作指导</a>
+    </div>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}

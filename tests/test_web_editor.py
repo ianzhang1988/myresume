@@ -510,3 +510,54 @@ class TestNextRedirect:
         })
         assert resp.status_code == 302
         assert urlparse(resp.headers["Location"]).path == "/"
+
+
+# ---------- 静态写作提示 + 写作指导按钮 ----------
+
+
+class TestFieldHints:
+    """静态提示：文案不是契约（只锁稳定关键词与结构），行为是——按字段/按 section_type 挂载。"""
+
+    def test_experience_edit_has_hints(self, client, temp_db):
+        conn = sqlite3.connect(temp_db)
+        exp_id = conn.execute(
+            "SELECT id FROM experience WHERE variant_id IS NULL LIMIT 1"
+        ).fetchone()[0]
+        conn.close()
+        resp = client.get(f"/edit/experience/{exp_id}")
+        html = resp.data.decode("utf-8")
+        assert 'class="hint"' in html
+        assert "量化" in html  # 稳定关键词，不锁整句
+
+    def test_contact_edit_has_no_hints(self, client, temp_db):
+        resp = client.get(f"/edit/contact/{_get_contact_id(temp_db, 'Email')}")
+        assert 'class="hint"' not in resp.data.decode("utf-8")
+
+    def test_intro_hint_switches_by_section_type(self, client, temp_db):
+        """intro.content 提示按 section_type 区分：两条 hint 都渲染，JS 按选中值切换。"""
+        conn = sqlite3.connect(temp_db)
+        basic_id = conn.execute(
+            "SELECT id FROM intro WHERE section_type = 'basic' LIMIT 1"
+        ).fetchone()[0]
+        conn.close()
+        resp = client.get(f"/edit/intro/{basic_id}")
+        html = resp.data.decode("utf-8")
+        assert 'data-section="basic"' in html
+        assert 'data-section="skills"' in html
+        # 切换逻辑挂在 section_type select 上
+        assert "section_type" in html and "hint-section" in html
+
+
+class TestGuideRoute:
+    def test_guide_renders_markdown_doc(self, client):
+        """写作指导页：渲染 docs/ai-screening-guide.md（单一出处）。"""
+        resp = client.get("/guide")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert "<h2" in html  # markdown 已渲染为 HTML
+        assert "断言" in html  # 指南核心概念关键词
+
+    def test_editor_pages_link_to_guide(self, client, temp_db):
+        assert "/guide" in client.get("/").data.decode("utf-8")
+        edit_html = client.get(f"/edit/contact/{_get_contact_id(temp_db, 'Email')}").data.decode("utf-8")
+        assert "/guide" in edit_html

@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import markdown as md_lib
 from flask import Flask, render_template_string, request, redirect, url_for, flash
 from .database import get_db
 from .database import VARIANT_TABLES as _VARIANT_TABLES
@@ -20,6 +21,12 @@ TABLE_SCHEMAS = {
         "labels": ["ID", "类型", "内容(Markdown)", "排序"],
         "types": {"id": "hidden", "section_type": "select", "content": "textarea", "sort_order": "number"},
         "options": {"section_type": ["basic", "skills"]},
+        "hints": {
+            "content": {
+                "basic": "1-2 句自信断言式自我评价，避免「吃苦耐劳」式空话；年限等硬条件显式写出（如「5 年以上后端经验」）。写法清单见页头「写作指导」",
+                "skills": "用 JD 原词（JD 写 Kubernetes 就别只写 K8s）；全称+缩写双写（如「大型语言模型（LLM）」）；技能清单是机器抽取权重最高的区块",
+            },
+        },
     },
     "experience": {
         "columns": ["id", "period", "company", "summary", "detail_markdown", "sort_order"],
@@ -32,6 +39,10 @@ TABLE_SCHEMAS = {
             "detail_markdown": "textarea",
             "sort_order": "number",
         },
+        "hints": {
+            "summary": "量化成果（「P99 延迟降低 40%」优于「优化了性能」）；技术栈写进成果句（「用 Go 重构订单服务，QPS 提升 3 倍」）；动词开头、结果收尾",
+            "detail_markdown": "同简述的写法：量化成果优先，可按「主要职责 / 技术亮点」分段",
+        },
     },
     "other_info": {
         "columns": ["id", "title", "summary", "detail_markdown", "sort_order"],
@@ -42,6 +53,10 @@ TABLE_SCHEMAS = {
             "summary": "textarea",
             "detail_markdown": "textarea",
             "sort_order": "number",
+        },
+        "hints": {
+            "summary": "参考工作经历的写法；开源/博客等给出可验证数据（Star 数、阅读量）",
+            "detail_markdown": "给出可验证数据（Star 数、阅读量、链接），避免空泛描述",
         },
     },
 }
@@ -161,8 +176,18 @@ def delete(table, id):
     return redirect(url_for("index"))
 
 
-# ---------- 变体审查面（全部为 cv_app.variants 服务层薄壳） ----------
+_GUIDE_PATH = os.path.join(os.path.dirname(__file__), "..", "docs", "ai-screening-guide.md")
 
+
+@app.route("/guide")
+def guide():
+    """写作指导：渲染 docs/ai-screening-guide.md（单一出处，不在此处复护内容）。"""
+    with open(_GUIDE_PATH, encoding="utf-8") as f:
+        content = md_lib.markdown(f.read(), extensions=["tables", "fenced_code"])
+    return render_template_string(_load_template("editor_guide.html"), content=content)
+
+
+# ---------- 变体审查面（全部为 cv_app.variants 服务层薄壳） ----------
 
 @app.route("/variants")
 def variants_index():

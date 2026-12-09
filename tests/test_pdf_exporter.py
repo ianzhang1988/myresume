@@ -112,6 +112,20 @@ class TestPrepareHtml:
         assert old_summary not in variant_html
         assert "PDF_VARIANT_MARKER" not in _prepare_html()
 
+    def test_summary_skills_single_column_sections(self, temp_db):
+        """解析层 P1+P3 契约：Summary/Skills 独立标准标题单栏区块，无双栏 table。
+
+        拦住：ATS/解析器定位不到技能区（技能清单是机器抽取权重最高的区块）。
+        """
+        html = _prepare_html()
+        assert "<h2>Summary</h2>" in html
+        assert "<h2>Skills</h2>" in html
+        assert "intro-table" not in html
+        assert "<h2>Introduction</h2>" not in html
+        # 技能内容出现在 Skills 标题之后（标题定位契约）
+        skills_pos = html.index("<h2>Skills</h2>")
+        assert html.index("Kubernetes") > skills_pos
+
     def test_prepare_html_strips_duplicate_heading(self, temp_db):
         """渲染层接线：_prepare_html 应真的调用 strip（纯函数测试拦不住"忘了调用"）。"""
         conn = sqlite3.connect(temp_db)
@@ -160,7 +174,8 @@ class TestPrepareHtml:
         html = _prepare_html()
         assert html.lstrip().lower().startswith("<!doctype html>")
         assert "</html>" in html
-        assert "<h2>Introduction</h2>" not in html
+        assert "<h2>Summary</h2>" not in html
+        assert "<h2>Skills</h2>" not in html
         assert "<h2>Work Experience</h2>" not in html
         assert "<h2>Other Information</h2>" not in html
 
