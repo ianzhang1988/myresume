@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>变体对比 - CV Editor</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; color: #333; }
+    .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    h1 { margin-top: 0; font-size: 24px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+    h2 { font-size: 18px; margin-top: 25px; color: #222; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f0f0f0; font-weight: 600; }
+    td pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-family: inherit; }
+    .btn { display: inline-block; padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; font-size: 13px; }
+    .btn-primary { background: #007bff; color: #fff; }
+    .nav { margin-bottom: 20px; }
+    .nav a { color: #007bff; text-decoration: none; margin-right: 15px; }
+    .meta { background: #f8f9fa; border-radius: 6px; padding: 12px 16px; font-size: 14px; }
+    .meta details { margin-top: 8px; }
+    .meta pre { white-space: pre-wrap; word-break: break-word; background: #fff; border: 1px solid #eee; border-radius: 4px; padding: 10px; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+    .tag-changed { background: #fff3cd; color: #856404; }
+    .tag-added { background: #d4edda; color: #155724; }
+    .tag-deleted { background: #f8d7da; color: #721c24; }
+    .old { background: #fff5f5; }
+    .new { background: #f3fff5; }
+    .clean { padding: 30px; text-align: center; color: #155724; background: #d4edda; border-radius: 6px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔍 变体对比：{{ variant.name }}</h1>
+    <div class="nav">
+      <a href="{{ url_for('variants_index') }}">← 变体列表</a>
+      <a href="{{ url_for('index') }}">编辑器首页</a>
+    </div>
+
+    <div class="meta">
+      <strong>{{ variant.name }}</strong>
+      {% if variant.company %}｜公司：{{ variant.company }}{% endif %}
+      {% if variant.role %}｜岗位：{{ variant.role }}{% endif %}
+      ｜创建：{{ variant.created_at }}
+      {% if variant.note %}｜备注：{{ variant.note }}{% endif %}
+      {% if variant.jd_text %}
+      <details>
+        <summary>JD 原文</summary>
+        <pre>{{ variant.jd_text }}</pre>
+      </details>
+      {% endif %}
+    </div>
+
+    {% if not diff.changed and not diff.added and not diff.deleted %}
+    <div class="clean">与 master 完全一致（快照无改动）</div>
+    {% endif %}
+
+    {% if diff.changed %}
+    <h2><span class="tag tag-changed">改动</span> {{ diff.changed|length }} 处</h2>
+    <table>
+      <thead>
+        <tr><th>表</th><th>字段</th><th>master 原值</th><th>变体新值</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for c in diff.changed %}
+        <tr>
+          <td>{{ c.table }}</td>
+          <td>{{ c.field }}</td>
+          <td class="old"><pre>{{ c.old }}</pre></td>
+          <td class="new"><pre>{{ c.new }}</pre></td>
+          <td>
+            <a class="btn btn-primary" href="{{ url_for('edit', table=c.table, id=c.variant_row_id) }}?next={{ next_path }}">编辑</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if diff.added %}
+    <h2><span class="tag tag-added">新增</span> {{ diff.added|length }} 行（变体独有）</h2>
+    <table>
+      <thead>
+        <tr><th>表</th><th>内容</th><th>操作</th></tr>
+      </thead>
+      <tbody>
+        {% for a in diff.added %}
+        <tr>
+          <td>{{ a.table }}</td>
+          <td><pre>{% for k, v in a.row.items() %}{{ k }}: {{ v }}
+{% endfor %}</pre></td>
+          <td>
+            <a class="btn btn-primary" href="{{ url_for('edit', table=a.table, id=a.variant_row_id) }}?next={{ next_path }}">编辑</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if diff.deleted %}
+    <h2><span class="tag tag-deleted">缺失</span> {{ diff.deleted|length }} 行（master 有而变体未包含）</h2>
+    <table>
+      <thead>
+        <tr><th>表</th><th>master 内容</th></tr>
+      </thead>
+      <tbody>
+        {% for d in diff.deleted %}
+        <tr>
+          <td>{{ d.table }}</td>
+          <td><pre>{% for k, v in d.row.items() %}{{ k }}: {{ v }}
+{% endfor %}</pre></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</body>
+</html>

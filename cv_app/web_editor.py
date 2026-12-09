@@ -3,6 +3,7 @@ import sqlite3
 from flask import Flask, render_template_string, request, redirect, url_for, flash
 from .database import get_db
 from .database import VARIANT_TABLES as _VARIANT_TABLES
+from . import variants as variants_service
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)
@@ -79,7 +80,19 @@ def edit(table, id):
     if not row:
         flash("记录不存在", "error")
         return redirect(url_for("index"))
-    return render_template_string(_load_template("editor_edit.html"), table=table, schema=TABLE_SCHEMAS[table], row=dict(row))
+    return render_template_string(
+        _load_template("editor_edit.html"),
+        table=table, schema=TABLE_SCHEMAS[table], row=dict(row),
+        next=request.args.get("next", ""),
+    )
+
+
+def _safe_next(default_endpoint="index"):
+    """保存后跳转目标：只接受本地路径（/ 开头且非 //），防 open redirect。"""
+    nxt = request.form.get("next", "")
+    if nxt.startswith("/") and not nxt.startswith("//"):
+        return redirect(nxt)
+    return redirect(url_for(default_endpoint))
 
 
 @app.route("/add/<table>")
@@ -87,7 +100,11 @@ def add(table):
     if table not in TABLE_SCHEMAS:
         flash(f"未知表: {table}", "error")
         return redirect(url_for("index"))
-    return render_template_string(_load_template("editor_edit.html"), table=table, schema=TABLE_SCHEMAS[table], row=None)
+    return render_template_string(
+        _load_template("editor_edit.html"),
+        table=table, schema=TABLE_SCHEMAS[table], row=None,
+        next=request.args.get("next", ""),
+    )
 
 
 @app.route("/save/<table>/<int:id>", methods=["POST"])
@@ -126,7 +143,7 @@ def save(table, id):
             db.commit()
         except sqlite3.Error as e:
             flash(f"保存失败: {e}", "error")
-    return redirect(url_for("index"))
+    return _safe_next()
 
 
 @app.route("/delete/<table>/<int:id>", methods=["POST"])
@@ -142,6 +159,42 @@ def delete(table, id):
         except sqlite3.Error as e:
             flash(f"删除失败: {e}", "error")
     return redirect(url_for("index"))
+
+
+# ---------- 变体审查面（全部为 cv_app.variants 服务层薄壳） ----------
+
+
+@app.route("/variants")
+def variants_index():
+    return render_template_string(
+        _load_template("editor_variants.html"),
+        variants=variants_service.list_variants(),
+    )
+
+
+@app.route("/variants/<int:variant_id>/diff")
+def variant_diff(variant_id):
+    try:
+        variant = variants_service.get_variant(variant_id)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("variants_index"))
+    diff = variants_service.get_diff(variant_id)
+    return render_template_string(
+        _load_template("editor_variant_diff.html"),
+        variant=variant, diff=diff,
+        next_path=url_for("variant_diff", variant_id=variant_id),
+    )
+
+
+@app.route("/variants/<int:variant_id>/delete", methods=["POST"])
+def variant_delete(variant_id):
+    try:
+        variants_service.delete_variant(variant_id)
+        flash("变体已删除", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("variants_index"))
 
 
 def run_editor(host="127.0.0.1", port=5000, debug=False):

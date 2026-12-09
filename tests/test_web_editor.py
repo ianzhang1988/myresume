@@ -96,6 +96,7 @@ class TestAddRoute:
             re.findall(r'<(?:input|select|textarea)[^>]*\bname="([^"]+)"', html)
         )
         names.discard("id")
+        names.discard("next")  # ?next= 精修回路的隐藏字段，非数据列
         assert names == set(TABLE_SCHEMAS[table]["columns"]) - {"id"}
 
     def test_add_contact_renders_category_select(self, client):
@@ -350,3 +351,162 @@ class TestEditRoute:
     def test_edit_nonexistent_redirects(self, client):
         resp = client.get("/edit/contact/999")
         assert resp.status_code == 302
+
+
+# ---------- 变体审查面（/variants + diff + ?next= 精修回路） ----------
+
+
+def _make_variant(temp_db, name="acme-be", change=None):
+    """建变体；change=(origin_row_id, field, value) 时顺带 apply 一处改动。"""
+    from cv_app.variants import apply_changes, create_variant
+
+    vid = create_variant(name, company="Acme", role="后端")
+    if change:
+        origin, field, value = change
+        apply_changes(vid, {"updates": [
+            {"table": "experience", "origin_row_id": origin,
+             "field": field, "value": value},
+        ]})
+    return vid
+
+
+def _first_experience(temp_db):
+    """取一条 master experience 的 (id, summary)。"""
+    conn = sqlite3.connect(temp_db)
+    row = conn.execute(
+        "SELECT id, summary FROM experience WHERE variant_id IS NULL ORDER BY id LIMIT 1"
+    ).fetchone()
+    conn.close()
+    return row
+
+
+class TestVariantsIndex:
+    def test_lists_variants_with_change_count(self, client, temp_db):
+        origin, _ = _first_experience(temp_db)
+        _make_variant(temp_db, "changed-one", change=(origin, "summary", "改过的"))
+        _make_variant(temp_db, "clean-one")
+
+        resp = client.get("/variants")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert "changed-one" in html and "clean-one" in html
+        # 改动条数列：changed-one 为 1，clean-one 为 0
+        row_changed = re.search(r"changed-one.*?</tr>", html, re.DOTALL).group(0)
+        assert "<td>1</td>" in row_changed
+        row_clean = re.search(r"clean-one.*?</tr>", html, re.DOTALL).group(0)
+        assert "<td>0</td>" in row_clean
+
+    def test_empty_list_shows_cli_guidance(self, client):
+        resp = client.get("/variants")
+        assert resp.status_code == 200
+        assert "variant create" in resp.data.decode("utf-8")
+
+    def test_index_page_links_to_variants(self, client):
+        resp = client.get("/")
+        assert "/variants" in resp.data.decode("utf-8")
+
+
+class TestVariantDiff:
+    def test_diff_shows_changed_old_new_and_edit_link(self, client, temp_db):
+        """diff 页是用户终审的唯一依据：旧值/新值/精修入口缺一不可。"""
+        origin, old_summary = _first_experience(temp_db)
+        vid = _make_variant(temp_db, change=(origin, "summary", "VARIANT_NEW_VALUE"))
+
+        resp = client.get(f"/variants/{vid}/diff")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert old_summary in html
+        assert "VARIANT_NEW_VALUE" in html
+        assert f"/variants/{vid}/diff" in html  # 编辑链接带 ?next= 回跳
+
+    def test_diff_clean_variant_shows_no_change(self, client, temp_db):
+        vid = _make_variant(temp_db)
+        resp = client.get(f"/variants/{vid}/diff")
+        assert resp.status_code == 200
+        assert "无改动" in resp.data.decode("utf-8")
+
+    def test_diff_unknown_variant_redirects(self, client):
+        resp = client.get("/variants/99999/diff")
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == "/variants"
+
+
+class TestVariantDelete:
+    def test_delete_removes_variant_and_keeps_master(self, client, temp_db):
+        vid = _make_variant(temp_db)
+        # 只统计 master 行（快照里含变体行）
+        before_master = {
+            t: sum(1 for r in _snapshot(temp_db, t) if r["variant_id"] is None)
+            for t in ("intro", "experience", "other_info")
+        }
+
+        resp = client.post(f"/variants/{vid}/delete")
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == "/variants"
+
+        assert _snapshot(temp_db, "variant") == []
+        for t in ("intro", "experience", "other_info"):
+            rows = _snapshot(temp_db, t)
+            assert len(rows) == before_master[t]
+            assert all(r["variant_id"] is None for r in rows)
+
+    def test_delete_unknown_variant_flashes_error(self, client, temp_db):
+        before = _counts(temp_db)
+        resp = client.post("/variants/99999/delete")
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == "/variants"
+        flashes = _get_flashes(client)
+        assert flashes and flashes[-1][0] == "error"
+        assert _counts(temp_db) == before
+
+
+class TestNextRedirect:
+    """?next= 精修回路：diff 页 → 编辑 → 保存回 diff 页；非法 next 不落 open redirect。"""
+
+    def test_edit_form_carries_next_hidden_field(self, client, temp_db):
+        vid = _make_variant(temp_db)
+        from cv_app.variants import get_variant_rows
+        row_id = get_variant_rows(vid)["experience"][0]["variant_row_id"]
+
+        resp = client.get(f"/edit/experience/{row_id}?next=/variants/{vid}/diff")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert f'name="next" value="/variants/{vid}/diff"' in html
+
+    def test_save_redirects_to_legal_next(self, client, temp_db):
+        vid = _make_variant(temp_db)
+        from cv_app.variants import get_variant_rows
+        row = get_variant_rows(vid)["experience"][0]
+
+        resp = client.post(f"/save/experience/{row['variant_row_id']}", data={
+            "period": row["period"], "company": row["company"],
+            "summary": "精修后的文本", "detail_markdown": row["detail_markdown"],
+            "sort_order": str(row["sort_order"]),
+            "next": f"/variants/{vid}/diff",
+        })
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == f"/variants/{vid}/diff"
+        # 保存确实落在变体行上
+        rows = _snapshot(temp_db, "experience")
+        target = [r for r in rows if r["id"] == row["variant_row_id"]][0]
+        assert target["summary"] == "精修后的文本"
+        assert target["variant_id"] == vid  # 表单不含 variant 列，归属不被覆盖
+
+    def test_save_without_next_redirects_to_index(self, client, temp_db):
+        contact_id = _get_contact_id(temp_db, "Email")
+        resp = client.post(f"/save/contact/{contact_id}", data={
+            "type": "Email", "value": "a@b.c", "sort_order": "1", "category": "main",
+        })
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == "/"
+
+    @pytest.mark.parametrize("evil", ["http://evil.com", "//evil.com"])
+    def test_save_rejects_external_next(self, client, temp_db, evil):
+        """open redirect 防护：外部/协议相对 URL 一律回首页。"""
+        contact_id = _get_contact_id(temp_db, "Email")
+        resp = client.post(f"/save/contact/{contact_id}", data={
+            "type": "Email", "value": "a@b.c", "sort_order": "1", "category": "main",
+            "next": evil,
+        })
+        assert resp.status_code == 302
+        assert urlparse(resp.headers["Location"]).path == "/"

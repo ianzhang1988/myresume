@@ -2,9 +2,23 @@
 
 > **Agent**: Kimi Code CLI  
 > **日期**: 2026-12-09  
-> **任务**: 变体功能实施 · 第 1+2 步（数据层/服务层 + 出口层）  
+> **任务**: 变体功能实施 · 全部三步完工（数据层/服务层 + 出口层 + 编辑器审查面）  
 
-## 本次会话目标（实施：变体第 2 步，已提交第 1 步 87b5268）
+## 本次会话目标（实施：变体第 3 步，前置 87b5268 / 1e881d6）
+
+1. ✅ `GET /variants` 列表（名称/公司/岗位/时间/改动条数 + 对比/删除）+ 空态 CLI 引导
+2. ✅ `GET /variants/<id>/diff`：改动（旧值/新值并排）/ 新增 / 缺失三区 + JD 原文折叠 + 每行「编辑」带 ?next=
+3. ✅ `POST /variants/<id>/delete`；编辑器主页 nav 加「变体管理」
+4. ✅ `?next=` 精修回路：edit/save 支持保存后回跳，`_safe_next` 防 open redirect（只收 / 开头非 //）
+5. ✅ 测试 134 → 147 全绿；真实库浏览器冒烟（列表→diff→编辑带 next→删除）通过
+
+## 变体功能全貌（三步完工）
+
+- 第 1 步：migration 2 + `variants.py` 服务层 + 编辑器 master 过滤 + 启动自动迁移
+- 第 2 步：CLI variant create/apply/list/delete/show + `--pdf --variant` + `/variant/<id>` 端点 + `docs/variant-workflow.md`
+- 第 3 步：编辑器审查面（本步）
+
+## 上一轮：变体第 2 步（出口层）
 
 1. ✅ Web 查看器 `GET /variant/<id>`（复用模板 + 顶部横幅，未知 id 404；`/` 永远 master）
 2. ✅ `export_pdf`/`_prepare_html` 透传 variant_id；CLI `--pdf out.pdf --variant <name>`
@@ -78,13 +92,13 @@
 
 ## 上一次讨论内容
 
-- 变体第 1+2 步完成：agent 工作流（贴 JD → show → changes.json → apply → 导出）已可实际跑通
-- 实施队列剩余：变体第 3 步（编辑器 /variants + diff + ?next=）→ 解析层 P1/P3 → 编辑器静态提示+指导按钮
+- 变体功能三步全部完工：建变体 → show → changes.json → apply → diff 页终审精修 → 导出，全链路可用
+- 实施队列剩余：解析层 P1/P3（模板拆 Summary/Skills）→ 编辑器静态提示 + 写作指导按钮
 - 用户作业：把真实工作经历填进 master 库（当前仍是 seed 数据）
 
 ## 待确认事项
 
-- [ ] 变体第 2 步改动是否提交 git
+- [ ] 变体第 3 步改动是否提交 git
 - [ ] host 侧 `.venv` 重建（`rm -rf .venv && uv sync`）是否已执行
 - [ ] `reviews/design_decisions.md` 22 条是否过一遍或宣告关闭
 - [ ] Web Viewer 是否做移动端响应式适配

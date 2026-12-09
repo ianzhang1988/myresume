@@ -57,6 +57,7 @@
     {% endwith %}
 <h2>{{ '编辑' if row else '新增' }} {{ table }}</h2>
 <form method="post" action="{{ url_for('save', table=table, id=row['id'] if row else 0) }}">
+  <input type="hidden" name="next" value="{{ next }}">
   {% for col in schema.columns %}
     {% if col == 'id' and not row %}
       <input type="hidden" name="id" value="">
@@ -94,7 +95,7 @@
   {% endfor %}
   <div class="form-actions">
     <button type="submit" class="btn btn-success">保存</button>
-    <a class="btn" href="{{ url_for('index') }}" style="background:#6c757d;color:#fff;">取消</a>
+    <a class="btn" href="{{ next or url_for('index') }}" style="background:#6c757d;color:#fff;">取消</a>
   </div>
   <script>
   function mdWrap(id, prefix, suffix) {
