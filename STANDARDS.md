@@ -19,7 +19,7 @@
 ### Jinja2 模板
 - HTML 属性用双引号
 - CSS 颜色用 `#` 十六进制
-- 隐形文字片段放在对应条目末尾，分散注入
+- 不注入任何机器可见、人眼不可见的隐藏内容（隐形文字功能已下线，见 DECISIONS.md D11）
 
 ## 数据库约定
 
@@ -38,17 +38,18 @@
 | 类型 | 方式 | 位置 |
 |---|---|---|
 | 手动冒烟测试 | `python main.py` 各模式跑一遍 | 本地 |
-| 单元测试 | pytest（79 个用例） | `tests/` |
-| AI 筛选验证 | `tests/ai_screening_test.py` | 自动化 |
+| 单元测试 | pytest | `tests/` |
 | 一致性测试 | `tests/test_database.py` 等 | 自动化 |
 
 写/改测试前必读 [docs/testing-guidelines.md](docs/testing-guidelines.md)，提交前按其质检清单自查。
+
+TUI 测试约定：同步测试函数内用 `asyncio.run()` 包装 `App.run_test()` + Pilot 场景（见 `tests/test_clickable_table.py`），不引入 pytest-asyncio。
 
 ## 安全红线
 
 - **绝不提交** `cv_data/resume.db`（已 `.gitignore`）
 - **绝不提交** 大字体文件（之前已删除 32MB 字体）
-- PDF/Web 隐形文字为**灰度实验**，不保证绕过所有 LLM
+- **禁止重新引入隐形文字/隐藏注入**：经调研其期望值已由正转负（检出即拒信/拉黑信号），见 DECISIONS.md D11；AI 筛选优化只走可见内容策略
 - 不在代码中硬编码真实 API Key
 
 ## 依赖管理

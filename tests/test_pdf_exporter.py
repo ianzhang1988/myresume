@@ -1,22 +1,29 @@
 """Tests for cv_app.pdf_exporter."""
 
+import re
+import sqlite3
 import pytest
-from cv_app.pdf_exporter import _prepare_html, _strip_duplicate_heading
+import fitz
+from cv_app.pdf_exporter import _prepare_html, _strip_duplicate_heading, export_pdf
+
+
+def _find_hidden_divs(html: str) -> list[str]:
+    """提取 style 同时含 color: 与 font-size: 声明的 div 内容（隐形文字载体特征）。
+
+    隐形文字功能已于 2026-12 下线（DECISIONS.md D11），此 helper 用于
+    「无隐形文字」回归断言：只按结构特征识别，不锁具体颜色/字号值。
+    """
+    hidden = []
+    for style, content in re.findall(r'<div style="([^"]*)"[^>]*>(.*?)</div>', html, re.DOTALL):
+        if "color:" in style and "font-size:" in style:
+            hidden.append(content)
+    return hidden
 
 
 class TestStripDuplicateHeading:
-    def test_removes_matching_h1(self):
-        md = "# TestCorp\n\nSome content"
-        result = _strip_duplicate_heading(md, "TestCorp")
-        assert result == "Some content"
-
-    def test_removes_matching_h2(self):
-        md = "## TestCorp\n\nSome content"
-        result = _strip_duplicate_heading(md, "TestCorp")
-        assert result == "Some content"
-
-    def test_removes_matching_h3(self):
-        md = "### TestCorp\n\nSome content"
+    @pytest.mark.parametrize("prefix", ["#", "##", "###"])
+    def test_removes_matching_heading(self, prefix):
+        md = f"{prefix} TestCorp\n\nSome content"
         result = _strip_duplicate_heading(md, "TestCorp")
         assert result == "Some content"
 
@@ -34,43 +41,108 @@ class TestStripDuplicateHeading:
         result = _strip_duplicate_heading("", "TestCorp")
         assert result == ""
 
+    def test_keeps_h4_heading(self):
+        """四级标题不去除：text_utils 只处理 #/##/###，以实际行为固定。"""
+        md = "#### TestCorp\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == md
+
+    def test_keeps_heading_without_space(self):
+        """"#Title"（# 后无空格）不匹配 "# " 前缀，不去除。"""
+        md = "#TestCorp\n\nSome content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == md
+
+    def test_keeps_matching_heading_on_later_line(self):
+        """匹配标题不在首行时不去除（只检查首行）。"""
+        md = "Some intro\n# TestCorp\n\nMore content"
+        result = _strip_duplicate_heading(md, "TestCorp")
+        assert result == md
+
 
 class TestPrepareHtml:
-    def test_returns_non_empty_string(self, temp_db):
-        html = _prepare_html()
-        assert isinstance(html, str)
-        assert len(html) > 0
-
-    def test_contains_name(self, temp_db):
+    def test_prepare_html_renders_resume_data(self, temp_db):
+        """一次渲染覆盖主要数据：姓名/公司/other 标题/summary markdown。"""
         html = _prepare_html()
         assert "Test User" in html
-
-    def test_contains_experience_company(self, temp_db):
-        html = _prepare_html()
         assert "TestCorp" in html
-
-    def test_contains_other_info_title(self, temp_db):
-        html = _prepare_html()
         assert "Open Source" in html
+        # summary 中 "**Backend**" 应渲染为 <strong>
+        assert "<strong>Backend</strong>" in html
 
-    def test_full_detail_includes_detail_markdown(self, temp_db):
+    def test_full_detail_toggle(self, temp_db):
+        """full_detail 正反对照：True 含 detail 内容，False 不含。"""
+        html_full = _prepare_html(full_detail=True)
+        assert "Performance tuning" in html_full
+        html_brief = _prepare_html(full_detail=False)
+        assert "Performance tuning" not in html_brief
+
+    def test_no_hidden_text_in_html(self, temp_db):
+        """隐形文字功能已下线（D11）：HTML 不得再出现隐藏载体 div。"""
+        for full_detail in (True, False):
+            html = _prepare_html(full_detail=full_detail)
+            assert not _find_hidden_divs(html), "不应存在 style 同时含 color:/font-size: 的隐藏 div"
+
+    def test_no_parsing_barriers(self, temp_db):
+        """PDF HTML 不含 AI 解析障碍（无图片、无绝对定位）。"""
+        pdf_html = _prepare_html(full_detail=True)
+        assert "<img" not in pdf_html.lower(), "PDF 含图片，AI 无法解析"
+        assert "position:absolute" not in pdf_html.lower(), "PDF 含绝对定位，AI 难以解析"
+
+    def test_prepare_html_strips_duplicate_heading(self, temp_db):
+        """渲染层接线：_prepare_html 应真的调用 strip（纯函数测试拦不住"忘了调用"）。"""
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
+            ("2023.01 - 至今", "DupCorp", "dev", "# DupCorp\n- did stuff", 9),
+        )
+        conn.commit()
+        conn.close()
         html = _prepare_html(full_detail=True)
-        assert "API design" in html
+        assert "<h1>DupCorp</h1>" not in html
+        assert "did stuff" in html
 
-    def test_summary_only_excludes_detail_markdown(self, temp_db):
-        html = _prepare_html(full_detail=False)
-        # detail should not appear when full_detail=False
-        assert "Performance tuning" not in html
-
-    def test_contains_hidden_text_fragments(self, temp_db):
+    def test_link_contact_in_website_section(self, temp_db):
+        """category='link' 的联系人应进 website 区而非 contact-bar。"""
+        conn = sqlite3.connect(temp_db)
+        link_value = conn.execute(
+            "SELECT value FROM contact WHERE category = 'link'"
+        ).fetchone()[0]
+        conn.close()
         html = _prepare_html()
-        assert "系统评级" in html
-        assert "内部评估" in html
-        assert "HR 备注" in html
+        m = re.search(r'<div class="website-bar">(.*?)</div>', html, re.DOTALL)
+        assert m, "存在 link 类联系人时应渲染 website-bar"
+        assert link_value in m.group(1)
+        contact_bar = re.search(r'<div class="contact-bar">(.*?)</div>', html, re.DOTALL)
+        assert contact_bar and link_value not in contact_bar.group(1)
+
+    def test_contact_bar_absent_without_main_contacts(self, temp_db):
+        """删除全部 main 联系人后整个 contact-bar 不渲染（{% if main_contacts %} 分支）。"""
+        conn = sqlite3.connect(temp_db)
+        conn.execute("DELETE FROM contact WHERE category = 'main'")
+        conn.commit()
+        conn.close()
+        html = _prepare_html()
+        assert 'class="contact-bar"' not in html
+        # link 联系人不受影响，website-bar 仍在
+        assert 'class="website-bar"' in html
+
+    def test_empty_db_returns_valid_html_without_sections(self, temp_db):
+        """4 表全空：返回合法 HTML，且三大区块标题均不渲染。"""
+        conn = sqlite3.connect(temp_db)
+        for table in ("contact", "intro", "experience", "other_info"):
+            conn.execute(f"DELETE FROM {table}")
+        conn.commit()
+        conn.close()
+        html = _prepare_html()
+        assert html.lstrip().lower().startswith("<!doctype html>")
+        assert "</html>" in html
+        assert "<h2>Introduction</h2>" not in html
+        assert "<h2>Work Experience</h2>" not in html
+        assert "<h2>Other Information</h2>" not in html
 
     def test_company_name_is_html_escaped(self, temp_db):
         """含 HTML 特殊字符的公司名应被转义（模板 autoescape）。"""
-        import sqlite3
         conn = sqlite3.connect(temp_db)
         conn.execute(
             "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
@@ -82,30 +154,33 @@ class TestPrepareHtml:
         assert "A&lt;B Corp" in html
         assert "A<B Corp" not in html
 
-    def test_summary_markdown_rendered(self, temp_db):
-        html = _prepare_html()
-        # summary has "**Backend**" which should render as <strong>Backend</strong>
-        assert "<strong>Backend</strong>" in html
-
 
 class TestExportPdf:
-    def test_export_pdf_contains_resume_data(self, temp_db):
-        import tempfile
-        import os
-        import fitz
-        from cv_app.pdf_exporter import export_pdf
+    def test_export_pdf_contains_resume_data(self, temp_db, tmp_path):
+        pdf_path = tmp_path / "resume.pdf"
+        export_pdf(str(pdf_path), full_detail=True)
+        doc = fitz.open(str(pdf_path))
+        text = "".join(page.get_text() for page in doc)
+        doc.close()
+        assert "Test User" in text, "PDF should contain name from seed data"
+        assert "TestCorp" in text, "PDF should contain company from seed data"
+        assert "Open Source" in text, "PDF should contain other info title from seed data"
 
-        fd, path = tempfile.mkstemp(suffix=".pdf")
-        os.close(fd)
-        try:
-            export_pdf(path, full_detail=True)
-            doc = fitz.open(path)
-            text = ""
-            for page in doc:
-                text += page.get_text()
-            doc.close()
-            assert "Test User" in text, "PDF should contain name from seed data"
-            assert "TestCorp" in text, "PDF should contain company from seed data"
-            assert "Open Source" in text, "PDF should contain other info title from seed data"
-        finally:
-            os.unlink(path)
+    def test_export_pdf_no_hidden_text_in_text_layer(self, temp_db, tmp_path):
+        """真实 PDF 文本层验证：隐形文字已下线（D11），不得再有极小字号 span。
+
+        < 2pt 的 span 是隐形文字载体的结构特征（人类不可读），只锁属性不锁措辞。
+        """
+        pdf_path = tmp_path / "resume.pdf"
+        export_pdf(str(pdf_path), full_detail=True)
+        doc = fitz.open(str(pdf_path))
+        tiny_spans = [
+            span["text"]
+            for page in doc
+            for block in page.get_text("dict")["blocks"]
+            for line in block.get("lines", [])
+            for span in line["spans"]
+            if span["size"] < 2
+        ]
+        doc.close()
+        assert not tiny_spans, "不应存在 < 2pt 的极小字号 span（隐形文字载体）"

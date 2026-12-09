@@ -12,8 +12,9 @@
 |---|---|---|---|
 | 纯单元 | `models.py` dataclass、`_strip_duplicate_heading`、schema 版本迁移 | 精确断言，不碰 DB | `test_models.py`、`test_pdf_exporter.py`、`test_database.py` |
 | DB/路由集成 | `temp_db` fixture 隔离 + Flask `test_client` 的 CRUD | 行为与 DB 状态断言 | `test_web_editor.py`、`test_web_viewer.py`、`test_main_init_db.py` |
-| 输出契约 | PDF/Web HTML 结构、隐形文字可提取且被隐藏 | 结构/属性断言 | `ai_screening_test.py` |
-| 缺口 | TUI（`App.run_test()` + Pilot）、CLI 入口参数分发 | — | 暂无，新增相关功能时补 |
+| 输出契约 | PDF/Web HTML 结构、真实 PDF 文本层、无隐藏载体回归断言 | 结构/属性断言 | `test_pdf_exporter.py`、`test_web_viewer.py` |
+| TUI | `App.run_test()` + Pilot 点击/按键交互 | 行为断言（切换器状态、消息次数） | `test_clickable_table.py`、`test_tui_app.py`（同步函数内 `asyncio.run()` 包装，不依赖 pytest-asyncio） |
+| CLI | argparse 分派、exit code、端口/参数传递 | 哨兵 monkeypatch + `SystemExit` 断言，不起真 server | `test_main_cli.py` |
 
 原则：**断言强度必须匹配契约的稳定性**。本项目所有输出都是确定性的，可以用精确断言——但只用于稳定契约（见 §2.1）。
 
@@ -25,12 +26,11 @@
 
 本项目可以锁的：
 - **DB 状态变化**：行存在/删除、`sort_order` 排序、`schema_version` 值、`sqlite_sequence` 重置；
-- **机器消费的格式**：Web/PDF 的 HTML 结构、隐形文字的零宽空格拆解形式（AI/ATS 提取依赖它，属稳定契约）。
+- **机器消费的格式**：Web/PDF 的 HTML 结构、PDF 文本层可提取性（AI/ATS 提取依赖它，属稳定契约）。
 
 本项目不锁的（易变面）：
 - flash 消息措辞（"保存成功" vs "已保存"）；
-- CSS 细节（颜色值、字号、间距）；
-- 隐形文字的具体文案（灰度实验内容，会变——只锁"可提取 + 被 CSS 隐藏"两个属性）。
+- CSS 细节（颜色值、字号、间距）。
 
 措辞类断言每个路由/界面至多留一个，且优先保留安全关键的（如 `--init-db --force` 的覆盖警告）。文案回归靠文档对照人工验收，不靠测试逐字锁定。
 
@@ -54,7 +54,7 @@
 
 ### 2.5 套件要快
 
-全套件目标 2 分钟内跑完（当前 66 个用例约 12 秒）。慢套件会被绕开，等于没有。若某测试需要秒级以上（如真实 PDF 渲染），先考虑能否用 HTML 层断言替代。
+全套件目标 2 分钟内跑完（当前 100 个用例约 15 秒）。慢套件会被绕开，等于没有。若某测试需要秒级以上（如真实 PDF 渲染），先考虑能否用 HTML 层断言替代。
 
 ## 3. 本项目硬性约定
 
@@ -72,9 +72,9 @@ seed 数据的插入顺序不是契约。测试需要定位某行时，通过查
 
 每个测试自建数据、自清理，不依赖其他测试的执行结果。测试 B 假设测试 A 建了数据是最常见的生成失败模式。
 
-### 3.4 隐形文字测试只锁属性
+### 3.4 无隐藏载体回归断言
 
-断言「隐形文字可被文本提取」和「被 CSS 隐藏（人类不可见）」两个属性；不断言具体措辞。隐形文字是灰度实验（见 `STANDARDS.md` 安全红线），内容随时会调。
+隐形文字功能已于 2026-12 下线（DECISIONS.md D11），且 STANDARDS 安全红线禁止重新引入。对应测试只锁「不存在」这一属性：HTML 无 style 同时含 color: 与 font-size: 的隐藏 div；PDF 文本层无 < 2pt 的极小字号 span。不锁任何措辞。
 
 ### 3.5 运行方式
 

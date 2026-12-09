@@ -1,27 +1,34 @@
 # 当前会话状态（Session）
 
 > **Agent**: Kimi Code CLI  
-> **日期**: 2026-12-08  
-> **任务**: reviews/fix_list.md 批量修复（A1 B1 B2 C3 C4 C5 D1-3 E1-3 F1-5）  
+> **日期**: 2026-12-09  
+> **任务**: AI 筛选可见内容策略设计（指南文档 + 变体功能设计）  
 
-## 本次会话目标
+## 本次会话目标（下半场：设计讨论）
 
-1. ✅ 16 条程序性错误全部修复（3 个并行子 agent：后端/渲染/编辑器、TUI、CLI/文档）
-2. ✅ 用户拍板：电话号码 TUI/Web 隐藏、PDF 显示（反向对齐，新增 DECISIONS.md D10）；E2 死代码直接删除
-3. ✅ 新增 13 个用例（含 Textual pilot 实测单击恰好 1 次发射、Esc 返回），8 文件 79 用例全绿；PDF 导出冒烟通过
-4. ⏸ B3/B4 不在范围未动，D04 文档修正待 B3（已记入 need_improve.md 未来可选增强）
+1. ✅ `docs/ai-screening-guide.md`：零风险有效做法指南（四层模型、断言式 Summary、禁用项）
+2. ✅ 变体（variant）功能全套设计拍板：快照式（migration 2）、服务层 `variants.py` + CLI（agent 不直改数据库）、create/apply 两步、create 输出带指南指引、编辑器 diff 页 + 删除 + ?next= 精修、`/variant/<id>` 端点、`--pdf --variant`
+3. ✅ 解析层拍板：P1+P3 合并修（模板拆 Summary/Skills 单栏）、P2 不改
+4. ✅ 编辑器静态提示 + 写作指导按钮设计落档
+5. ⏳ `--check-jd` 存废待拍板（最新提案：全删，机械价值收编为 variant apply 内置复验）
+6. 全部设计细节见 `reviews/tmp_design_notes.md`（单一出处）
 
-### 上一轮（同日）
+## 上半场：隐形文字功能下线（已完成）
 
-1. ✅ `Contact.id` 可选化（`Optional[int] = None` 移至字段末尾）
-2. ✅ `init_schema()` 迁移拆分为"每版本一个函数 + `MIGRATIONS` 注册表"
+1. ✅ 子 agent 网络调研简历 AI 筛选注入手法现状（核心来源：USENIX Sec'26 对 hireEZ 19.7 万份真实简历的测量）——结论：隐藏载体期望值由正转负（检出即拒信/拉黑信号；VDA 视觉-提取差异比对对一切隐藏载体原理性有效）
+2. ✅ 用户拍板：走零风险敞口的可见内容策略，隐形文字功能整体下线
+3. ✅ 删除 PDF 模板与 viewer.html 共 6 段隐藏 div；删 `tests/ai_screening_test.py`（格式兼容性用例移入 test_pdf_exporter）；隐形文字断言反转为"无隐藏载体"回归断言（HTML 无 color+font-size 隐藏 div、PDF 文本层无 <2pt span）
+4. ✅ 文档：新增 D11、D04/D06 标记废弃；STANDARDS 安全红线改为禁止重新引入；testing-guidelines §3.4 改写；PROGRESS/need_improve/fix_list 同步；fix_list B3/B4 顺带消解
+5. ✅ resume.pdf 重新生成（验证无 <2pt span、无隐形关键词）；100 用例全绿 ~15s
 
-### 更早（同日）
+### 上一轮（2026-12-09 同日）
 
-1. ✅ 删除 `database.py` 中无调用方的 legacy `get_connection()`
-2. ✅ `main.py --init-db` 增加 `--force` 保护：表非空时拒绝清空，且清空后重置 `sqlite_sequence`
-3. ✅ 新增 `tests/test_main_init_db.py`（3 个用例）
-4. ✅ 容器 venv 迁移到 `.venv-container/`（host 的 `.venv` 与容器隔离），约定记录于 `AGENTS.md`
+1. ✅ 测试改进 29 条行动清单全量（见 need_improve.md 已完成第 2 条）
+
+### 上一轮（2026-12-08）
+
+1. ✅ fix_list 16 条修复（提交 368de66）；D10 电话 TUI/Web 隐藏决策
+2. ✅ A2（category 两值，改文档）、A3（老库无 CHECK，接受现状）、A4（种子数据 GitHub 标错，已修）、C1/C2（编辑器 XSS，拍板接受现状——仅本人单机使用）
 
 ## 当前工作上下文
 
@@ -44,17 +51,23 @@
 | 详情页组件 | `cv_app/widgets/detail_view.py` |
 | 工作经历面板 | `cv_app/widgets/experience_panel.py` |
 | 其他信息面板 | `cv_app/widgets/other_panel.py` |
-| 测试脚本 | `tests/`（8 文件 79 个用例，含 `test_clickable_table.py` TUI pilot 测试） |
+| 测试脚本 | `tests/`（10 文件 100 个用例，含 TUI pilot、CLI 分派、旧库升级、安全回归） |
 
 ## 上一次讨论内容
 
-- fix_list 16 条修复完成，关键改法：D1 用"子类预移光标、父类补发恰好 1 次"方案（不调 super 不手动 post）；B2 抽出 `text_utils.strip_duplicate_heading` 两端共享；C4 TABLE_SCHEMAS 加 `options` 键渲染 `<select>`
-- 新增决策 D10：电话 TUI/Web 隐藏（防爬虫），PDF 显示
-- A2/A3/A4/C1/C2 为 fix_list 中已拍板/已修复项，本轮未动
-- 测试总数：79 个用例全部通过
+- 设计阶段基本闭环：变体功能 + 解析层修复 + 编辑器提示均已拍板落档
+- fix_list 已全部处理完：16 条已修（12-08）+ A2 ✅ / A3 🟡 / A4 ✅ / B3/B4 ✅（消解）/ C1/C2 🟡
+- 待补测清单清理：J1/J2、旧库 CHECK 两项随拍板作废（已标记）
+- **测试套件当前 115 过 1 红**（check-jd 原型遗留，拍板后处理）
+- 改动全部未提交 git
 
 ## 待确认事项
 
+- [ ] `--check-jd` 存废（最新提案：全删 + 复验收编进 variant apply）
+- [ ] 实施排期：变体功能 → 解析层 P1/P3 → 编辑器提示+按钮
+- [ ] 改动是否提交 git
+- [ ] host 侧 `.venv` 重建（`rm -rf .venv && uv sync`）是否已执行
+- [ ] `reviews/design_decisions.md` 22 条是否过一遍或宣告关闭
 - [ ] Web Viewer 是否做移动端响应式适配
 
 ## 命令备忘
@@ -77,9 +90,6 @@ python main.py --tui-web --port 8000
 
 # 初始化数据库（表非空时需 --force 确认覆盖）
 python main.py --init-db [--force]
-
-# AI 筛选测试
-python tests/ai_screening_test.py
 ```
 
 ---

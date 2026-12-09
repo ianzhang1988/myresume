@@ -22,9 +22,11 @@ def temp_db(monkeypatch):
     cur = conn.cursor()
 
     # Seed contacts: name, main contact, link
+    # NOTE: 故意以与 sort_order 相反的顺序插入，使排序测试具备判别力
+    # （若插入顺序与 sort_order 一致，删掉 SQL 的 ORDER BY 测试照样绿）。
     cur.execute(
         "INSERT INTO contact (type, value, sort_order, category) VALUES (?, ?, ?, ?)",
-        ("Name", "Test User", 0, "main"),
+        ("GitHub", "https://github.com/testuser", 2, "link"),
     )
     cur.execute(
         "INSERT INTO contact (type, value, sort_order, category) VALUES (?, ?, ?, ?)",
@@ -32,7 +34,7 @@ def temp_db(monkeypatch):
     )
     cur.execute(
         "INSERT INTO contact (type, value, sort_order, category) VALUES (?, ?, ?, ?)",
-        ("GitHub", "https://github.com/testuser", 2, "link"),
+        ("Name", "Test User", 0, "main"),
     )
 
     # Seed intros
@@ -46,9 +48,10 @@ def temp_db(monkeypatch):
     )
 
     # Seed experience (including one with empty detail to test edge case)
+    # NOTE: 同样以与 sort_order 相反的顺序插入（见上方 contact 注释）。
     cur.execute(
         "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ("2022.03 - 至今", "TestCorp", "**Backend** engineer", "## Responsibilities\n- API design\n- Performance tuning", 0),
+        ("2018.01 - 2020.05", "FirstJob", "Junior dev", "", 2),
     )
     cur.execute(
         "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
@@ -56,7 +59,7 @@ def temp_db(monkeypatch):
     )
     cur.execute(
         "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ("2018.01 - 2020.05", "FirstJob", "Junior dev", "", 2),
+        ("2022.03 - 至今", "TestCorp", "**Backend** engineer", "## Responsibilities\n- API design\n- Performance tuning", 0),
     )
 
     # Seed other_info (2 items to test sort_order)

@@ -15,11 +15,11 @@
 | - | 主页布局 2:2:1 | Contact+Intro : Experience : Other = 2:2:1 |
 | - | Summary Markdown 统一支持 | TUI 双 Markdown 区域，Web/PDF 统一渲染 |
 | - | 去掉 TUI "单击行查看详情" 提示 | 节省空间 |
-| - | 简历隐形文字（分散注入+零宽空格） | 应对现代 LLM 对齐检测 |
-| - | 测试脚本精简 | `tests/ai_screening_test.py` 基础验证 |
+| - | ~~简历隐形文字（分散注入+零宽空格）~~ | 已于 2026-12-09 下线（D11） |
+| 2026-12-09 | 隐形文字功能下线 | 调研显示隐藏载体期望值由正转负；转向零风险可见内容策略（D11）；附带消解 fix_list B3/B4 |
 | - | Seed 数据含 Markdown | summary 字段含粗体、列表 |
 | - | 创建项目文档体系 | PROJECT, STANDARDS, PROGRESS, DECISIONS, SESSION |
-| - | pytest 单元测试覆盖 | database / models / pdf_exporter / web_editor / web_viewer / clickable_table / main_init_db（79 个用例） |
+| - | pytest 单元测试覆盖 | database / models / pdf_exporter / web_editor / web_viewer / clickable_table / tui_app / main_init_db / main_cli（100 个用例，含 TUI/CLI/旧库升级/安全回归） |
 | - | Web Editor Markdown 实时预览 | 前端 sanitizeHtml + 工具栏 |
 | - | 目录结构优化 | templates/ 提取、docs/ 归档、init_db.py 合并到 main.py |
 
@@ -51,7 +51,6 @@
 | 问题 | 影响 | 优先级 | 备注 |
 |---|---|---|---|
 | TUI DataTable 单元格不支持 Markdown 渲染 | 列表中显示原始 `**粗体**` 语法 | 低 | Textual 限制，无法解决 |
-| 隐形文字位置约 73.7%，未严格在文档末尾 | 部分 ATS 可能扫描文档尾部 | 低 | 已分散注入多段，风险可控 |
 | PyMuPDF Story API CSS 支持有限 | 不能用 flexbox，只能用 table 两栏 | 低 | PDF 输出正常 |
 | 当前环境 Chromium/Playwright 不可用 | 无法做 Web 截图 / 打印 PDF | 低 | 依赖系统库缺失 |
 

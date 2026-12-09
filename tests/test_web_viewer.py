@@ -1,46 +1,140 @@
 """Tests for cv_app.web_viewer."""
 
+import re
 import sqlite3
 import pytest
-from flask import Flask
-from cv_app.web_viewer import app, view
+from cv_app.web_viewer import app
+
+
+@pytest.fixture
+def client(temp_db):
+    app.config["TESTING"] = True
+    with app.test_client() as c:
+        yield c
+
+
+def _query_values(db_path: str, sql: str, params: tuple = ()) -> list:
+    """查询 temp_db 返回单列值列表（避免硬编码 seed ID/顺序）。"""
+    conn = sqlite3.connect(db_path)
+    rows = conn.execute(sql, params).fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+
+def _find_hidden_divs(html: str) -> list[str]:
+    """提取 style 同时含 color: 与 font-size: 声明的 div 内容（隐形文字载体特征）。
+
+    隐形文字功能已于 2026-12 下线（DECISIONS.md D11），此 helper 用于
+    「无隐形文字」回归断言：只按结构特征识别，不锁具体颜色/字号值。
+    """
+    hidden = []
+    for style, content in re.findall(r'<div style="([^"]*)"[^>]*>(.*?)</div>', html, re.DOTALL):
+        if "color:" in style and "font-size:" in style:
+            hidden.append(content)
+    return hidden
 
 
 class TestView:
-    def test_view_returns_html_string(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
-        assert isinstance(html, str)
-        assert "<html" in html.lower()
-
-    def test_view_contains_name(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
+    def test_view_renders_resume_data(self, client):
+        """一次 GET 覆盖主要数据渲染：姓名/公司/other 标题/summary markdown。"""
+        resp = client.get("/")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
         assert "Test User" in html
-
-    def test_view_contains_experience_company(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
         assert "TestCorp" in html
-
-    def test_view_contains_other_info_title(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
         assert "Open Source" in html
-
-    def test_view_contains_hidden_text(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
-        assert "color:transparent" in html
-        assert "系统评级" in html
-
-    def test_view_renders_summary_markdown(self, temp_db):
-        with app.test_request_context("/"):
-            html = view()
-        # summary has "**Backend**" rendered
+        # summary 中 "**Backend**" 应渲染为 <strong>
         assert "<strong>Backend</strong>" in html
 
-    def test_view_strips_duplicate_heading(self, temp_db):
+    def test_view_no_hidden_text(self, client):
+        """隐形文字功能已下线（D11）：页面不得再出现隐藏载体 div。"""
+        resp = client.get("/")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert not _find_hidden_divs(html), (
+            "不应存在 style 同时含 color: 与 font-size: 的隐藏 div"
+        )
+
+    def test_name_not_in_contact_bar(self, client, temp_db):
+        """Name 类联系人拆出为大标题，不应混入 contact-bar。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        m = re.search(r'<div class="contact-bar">(.*?)</div>', html, re.DOTALL)
+        assert m, "contact-bar 区域应存在"
+        contact_bar = m.group(1)
+        # 用 DB 中实际值断言，不硬编码 seed
+        name = _query_values(temp_db, "SELECT value FROM contact WHERE type = 'Name'")[0]
+        assert name not in contact_bar
+        #  sanity：contact-bar 里确有其他 main 联系人（区域提取有效）
+        email = _query_values(
+            temp_db, "SELECT value FROM contact WHERE category = 'main' AND type != 'Name'"
+        )[0]
+        assert email in contact_bar
+
+    def test_link_contact_in_website_bar(self, client, temp_db):
+        """category='link' 的联系人应渲染进 website-bar 区域。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        link_value = _query_values(
+            temp_db, "SELECT value FROM contact WHERE category = 'link'"
+        )[0]
+        m = re.search(r'<div class="website-bar">(.*?)</div>', html, re.DOTALL)
+        assert m, "存在 link 类联系人时应渲染 website-bar"
+        assert link_value in m.group(1)
+
+    def test_website_bar_absent_without_link_contacts(self, client, temp_db):
+        """删除全部 link 类联系人后不应渲染 website-bar。"""
+        conn = sqlite3.connect(temp_db)
+        conn.execute("DELETE FROM contact WHERE category = 'link'")
+        conn.commit()
+        conn.close()
+        resp = client.get("/")
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert 'class="website-bar"' not in html
+
+    def test_detail_anchor_contract(self, client, temp_db):
+        """每条 experience/other 的 detail div id 与 header onclick 参数逐一配对、无重复。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        for prefix, table in (("exp", "experience"), ("other", "other_info")):
+            db_ids = sorted(
+                _query_values(temp_db, f"SELECT id FROM {table}"), key=int
+            )
+            div_ids = re.findall(rf'id="{prefix}-(\d+)"', html)
+            onclick_ids = re.findall(rf"toggleDetail\('{prefix}-(\d+)'", html)
+            # 无重复 id（重复 id 会让 toggleDetail 定位错乱）
+            assert len(div_ids) == len(set(div_ids)), f"{prefix} detail div id 重复"
+            assert len(onclick_ids) == len(set(onclick_ids)), f"{prefix} onclick id 重复"
+            # div id 与 onclick 参数逐一配对，且与 DB 行一一对应
+            assert sorted(div_ids, key=int) == [str(i) for i in db_ids]
+            assert sorted(onclick_ids, key=int) == [str(i) for i in db_ids]
+
+    def test_empty_db_returns_200(self, client, temp_db):
+        """4 表全空时页面仍正常渲染（空简历不报错）。"""
+        conn = sqlite3.connect(temp_db)
+        for table in ("contact", "intro", "experience", "other_info"):
+            conn.execute(f"DELETE FROM {table}")
+        conn.commit()
+        conn.close()
+        resp = client.get("/")
+        assert resp.status_code == 200
+
+    def test_contact_value_html_escaped(self, client, temp_db):
+        """联系人值中的 < / & 应被转义为实体（拦误加 |safe）。"""
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO contact (type, value, sort_order, category) VALUES (?, ?, ?, ?)",
+            ("Alt", "a<b&c@example.com", 9, "main"),
+        )
+        conn.commit()
+        conn.close()
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        assert "a&lt;b&amp;c@example.com" in html
+        assert "a<b&c@example.com" not in html
+
+    def test_view_strips_duplicate_heading(self, client, temp_db):
         """detail 首行与公司名重复的 heading 应被剥离，不再渲染两遍标题。"""
         conn = sqlite3.connect(temp_db)
         conn.execute(
@@ -49,12 +143,12 @@ class TestView:
         )
         conn.commit()
         conn.close()
-        with app.test_request_context("/"):
-            html = view()
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
         assert "<h1>DupCorp</h1>" not in html
         assert "did stuff" in html
 
-    def test_view_hides_phone_contacts(self, temp_db):
+    def test_view_hides_phone_contacts(self, client, temp_db):
         """Phone 类型联系人与 TUI 端对齐，Web 端不展示（防爬虫/隐私）。"""
         conn = sqlite3.connect(temp_db)
         conn.execute(
@@ -63,6 +157,6 @@ class TestView:
         )
         conn.commit()
         conn.close()
-        with app.test_request_context("/"):
-            html = view()
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
         assert "+86 138-0000-0000" not in html
