@@ -3,21 +3,21 @@ import sqlite3
 from flask import Flask, render_template_string, request, redirect, url_for, flash
 from .database import get_db
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "..", "cv_data", "resume.db")
-
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)
 
 TABLE_SCHEMAS = {
     "contact": {
         "columns": ["id", "type", "value", "sort_order", "category"],
-        "labels": ["ID", "类型", "值", "排序", "展示方式(main/link)"],
-        "types": {"id": "hidden", "type": "text", "value": "text", "sort_order": "number", "category": "text"},
+        "labels": ["ID", "类型", "值", "排序", "展示方式"],
+        "types": {"id": "hidden", "type": "text", "value": "text", "sort_order": "number", "category": "select"},
+        "options": {"category": ["main", "link"]},
     },
     "intro": {
         "columns": ["id", "section_type", "content", "sort_order"],
-        "labels": ["ID", "类型(basic/skills)", "内容(Markdown)", "排序"],
-        "types": {"id": "hidden", "section_type": "text", "content": "textarea", "sort_order": "number"},
+        "labels": ["ID", "类型", "内容(Markdown)", "排序"],
+        "types": {"id": "hidden", "section_type": "select", "content": "textarea", "sort_order": "number"},
+        "options": {"section_type": ["basic", "skills"]},
     },
     "experience": {
         "columns": ["id", "period", "company", "summary", "detail_markdown", "sort_order"],
@@ -91,7 +91,20 @@ def save(table, id):
 
     schema = TABLE_SCHEMAS[table]
     columns = [c for c in schema["columns"] if c != "id"]
-    values = [request.form.get(c, "") for c in columns]
+    values = []
+    for c in columns:
+        v = request.form.get(c, "")
+        if schema["types"].get(c) == "number":
+            # number 列不能直接存空串（SQLite 会以 TEXT 存进 INTEGER 列）
+            if not v.strip():
+                v = 0
+            else:
+                try:
+                    v = int(v)
+                except ValueError:
+                    flash(f"保存失败: {c} 必须是整数", "error")
+                    return redirect(url_for("index"))
+        values.append(v)
 
     with get_db() as db:
         try:

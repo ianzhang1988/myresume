@@ -4,7 +4,7 @@
 
 ## 技术栈
 
-Python 3.13, Textual 8.2.4, Flask, PyMuPDF, markdown, SQLite3, Jinja2
+Python 3.13, Textual 8.x, Flask, PyMuPDF 2.x, markdown, SQLite3, Jinja2
 
 ## 项目结构
 
@@ -30,9 +30,8 @@ CV/
 │       └── clickable_table.py
 ├── cv_data/              # 数据库目录 (gitignored)
 │   └── resume.db
-├── docs/                 # 过程文档归档
-│   ├── CODE_REVIEW_REPORT.md
-│   └── reviews/
+├── docs/                 # 过程文档
+│   └── testing-guidelines.md
 ├── tests/                # pytest 测试套件
 ├── main.py               # CLI 入口
 ├── pyproject.toml        # 依赖描述（uv 管理）
@@ -117,7 +116,7 @@ python main.py --pdf resume.pdf --full-detail
 
 | 表名 | 说明 |
 |------|------|
-| `contact` | 联系方式（邮箱、电话、GitHub 等），含 `category` 字段控制渲染方式：`main`（联系方式）、`link`（可点击链接）、`name`（姓名高亮） |
+| `contact` | 联系方式（邮箱、电话、GitHub 等），含 `category` 字段控制渲染方式：`main`（联系方式，纯文本）、`link`（可点击链接）。姓名的大号渲染由 `type == "Name"` 判断，与 `category` 无关 |
 | `intro` | 简介（`basic` 基础介绍 / `skills` 技能介绍），支持 Markdown |
 | `experience` | 工作经历（时间、公司、简述、详细 Markdown） |
 | `other_info` | 其他信息（标题、简述、详细 Markdown） |
@@ -129,4 +128,4 @@ python main.py --pdf resume.pdf --full-detail
 - [PROGRESS.md](PROGRESS.md) — 当前进度与 TODO
 - [DECISIONS.md](DECISIONS.md) — 关键架构决策记录
 - [SESSION.md](SESSION.md) — 当前会话上下文
-- [docs/CODE_REVIEW_REPORT.md](docs/CODE_REVIEW_REPORT.md) — Code Review 综合报告
+- [docs/testing-guidelines.md](docs/testing-guidelines.md) — 测试指南

@@ -1,5 +1,5 @@
 from textual.widget import Widget
-from textual.widgets import ContentSwitcher
+from textual.widgets import Button, ContentSwitcher
 from textual.app import ComposeResult
 from ..database import get_other_infos
 from ..models import OtherInfo
@@ -56,7 +56,12 @@ class OtherPanel(Widget):
         detail.update_content(title=item.title, detail_markdown=item.detail_markdown, summary=item.summary)
         switcher = self.query_one("#other_switcher", ContentSwitcher)
         switcher.current = "other_detail"
+        # 鼠标点击进入详情后原焦点表格被隐藏，把焦点交给返回按钮，
+        # 否则 Esc 无人接收（Esc 未绑定在 Button 上会冒泡到 DetailView.on_key）
+        detail.query_one("#back_button", Button).focus()
 
     def on_detail_view_back_pressed(self, event: DetailView.BackPressed) -> None:
         switcher = self.query_one("#other_switcher", ContentSwitcher)
         switcher.current = "other_table"
+        # 切回表格后把焦点还给表格
+        self.query_one("#other_table", ClickableDataTable).focus()

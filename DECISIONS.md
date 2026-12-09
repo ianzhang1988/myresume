@@ -17,7 +17,7 @@
 ### 理由
 - Story API 内嵌字体处理完善，中文跨页正常
 - 无需手动管理字体文件，删除 32MB 依赖
-- HTML 模板化，与 Web 端共享结构
+- HTML 模板化（PDF 端模板独立于 Web 端，两端一致性靠数据层统一渲染保证，见 D05）
 
 ### 影响
 - `pdf_exporter.py` 完全重写
@@ -39,7 +39,7 @@
 新增 `category` 字段：
 - `main` → 联系方式（邮箱、电话）
 - `link` → 可点击链接（LinkedIn、GitHub）
-- `name` → 姓名（大号渲染）
+- ~~`name` → 姓名（大号渲染）~~（2026-12 修订：取消。姓名只有一条，大号渲染继续由 `type == "Name"` 判断；数据库 CHECK 约束本就只收 `main`/`link` 两值，文档此前与实现不一致）
 
 ### 理由
 - `type` 可任意修改，不影响渲染逻辑
@@ -200,3 +200,29 @@
 - `docs/` 新增，含 `CODE_REVIEW_REPORT.md` 和 `reviews/`
 - `init_db.py` 删除
 - 全部 61 个 pytest 测试通过，零功能变更
+
+> 2026-12 修订：CODE_REVIEW_REPORT.md 已删除，reviews/ 移至项目根目录并加入 .gitignore；docs/ 现仅含 testing-guidelines.md。
+
+---
+
+## D10: 电话号码渲染范围 — TUI/Web 隐藏，PDF 显示
+
+**日期**: 2026-12-08
+**状态**: ✅ 已实施
+
+### 背景
+- TUI 的 ContactPanel 曾悄悄跳过 `type == "Phone"` 的联系人，Web/PDF 正常显示，四端信息不一致（fix_list D3）
+- 需要拍板：是无意遗漏还是刻意隐藏
+
+### 决策
+反向对齐：TUI 保持隐藏，**Web 端同样隐藏**电话号码，PDF 端正常显示。
+
+### 理由
+- Web 查看器长期挂网可被爬虫抓取，电话号码属于不希望被公开索引的个人信息
+- TUI 本地浏览不显示电话影响小（数据在库中可查）
+- PDF 是定向投递给招聘方的文件，无爬虫暴露面，必须保留完整联系方式
+
+### 影响
+- `web_viewer.py` 组装 main_contacts 时跳过 `type == "Phone"`
+- `contact_panel.py` 保留原过滤并补注释指向本条
+- `STANDARDS.md` 数据库约定注明该渲染差异

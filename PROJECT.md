@@ -25,7 +25,7 @@
 | 层级 | 技术 |
 |---|---|
 | 语言 | Python 3.13 |
-| TUI | Textual 8.2.4 |
+| TUI | Textual 8.x |
 | Web | Flask + Jinja2 |
 | PDF | PyMuPDF (Story API) |
 | Markdown | `markdown` 库 |
@@ -81,10 +81,9 @@ CV/
 │       ├── detail_view.py
 │       └── clickable_table.py
 ├── cv_data/resume.db       # SQLite 数据库（gitignored）
-├── docs/                   # 过程文档归档
-│   ├── CODE_REVIEW_REPORT.md
-│   └── reviews/
-├── tests/                  # pytest 测试套件（8 个文件，61 个用例）
+├── docs/                   # 过程文档
+│   └── testing-guidelines.md
+├── tests/                  # pytest 测试套件（8 个文件，79 个用例）
 ├── main.py                 # CLI 入口
 ├── pyproject.toml          # 依赖描述（uv 管理）
 └── uv.lock                 # 依赖锁定文件

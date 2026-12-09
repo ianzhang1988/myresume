@@ -50,6 +50,35 @@ class TestSchemaVersion:
         assert version == 1
         assert "category" in columns
 
+    def test_set_schema_version_keeps_single_row(self, temp_db):
+        """连续设置版本后读取应返回最新版本，且表中恒为单行。"""
+        from cv_app.database import _get_schema_version, _set_schema_version
+        conn = sqlite3.connect(temp_db)
+        cur = conn.cursor()
+        _set_schema_version(cur, 1)
+        _set_schema_version(cur, 2)
+        assert _get_schema_version(cur) == 2
+        count = cur.execute("SELECT COUNT(*) FROM schema_version").fetchone()[0]
+        conn.close()
+        assert count == 1
+
+    def test_migration_runs_only_once(self, temp_db, monkeypatch):
+        """已执行的迁移不会因版本追踪错误而重跑。"""
+        import cv_app.database as db_module
+        calls = {"count": 0}
+
+        def fake_migration(cursor):
+            calls["count"] += 1
+
+        monkeypatch.setitem(db_module.MIGRATIONS, 2, fake_migration)
+        db_module.init_schema()
+        db_module.init_schema()
+        assert calls["count"] == 1
+        conn = sqlite3.connect(temp_db)
+        version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+        conn.close()
+        assert version == 2
+
 
 class TestGetContacts:
     def test_returns_contact_objects(self, temp_db):

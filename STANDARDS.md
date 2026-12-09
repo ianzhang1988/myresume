@@ -23,10 +23,12 @@
 
 ## 数据库约定
 
-- `category` 字段含义：
-  - `main` → 联系方式（邮箱、电话等）
-  - `link` → 可点击链接（LinkedIn、GitHub 等）
-  - `name` → 姓名（大号渲染）
+- `category` 字段含义（仅两个值，数据库 CHECK 约束强制）：
+  - `main` → 联系方式（邮箱、电话等），纯文本渲染（默认值，代码不显式判断）
+  - `link` → 可点击链接（LinkedIn、GitHub 等），三端渲染为超链接
+- 姓名的大号渲染靠 `type == "Name"` 判断，不通过 `category`（category 没有 `name` 值）
+- `type == "Phone"` 的联系人在 TUI 与 Web 端刻意隐藏（防爬虫抓取），仅 PDF 端显示，见 DECISIONS.md D10
+- 已知差异：经 migration 1 从老库升级的表，`category` 列没有 CHECK 约束（SQLite 不支持给已有列补 CHECK，加列时漏写），非法值会被静默接受并按纯文本渲染；新库有约束。已拍板接受此差异（2026-12），录入主要靠编辑器侧把关
 - `sort_order` 控制显示顺序，0 为最先
 - `python main.py --init-db` 在表非空时拒绝执行，需加 `--force` 确认覆盖（防止误删数据）
 - `--init-db` 清空表的同时重置 `sqlite_sequence` 自增计数器，避免脏数据与 id 漂移
@@ -36,7 +38,7 @@
 | 类型 | 方式 | 位置 |
 |---|---|---|
 | 手动冒烟测试 | `python main.py` 各模式跑一遍 | 本地 |
-| 单元测试 | pytest（66 个用例） | `tests/` |
+| 单元测试 | pytest（79 个用例） | `tests/` |
 | AI 筛选验证 | `tests/ai_screening_test.py` | 自动化 |
 | 一致性测试 | `tests/test_database.py` 等 | 自动化 |
 

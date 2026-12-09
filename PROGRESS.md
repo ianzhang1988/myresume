@@ -11,7 +11,7 @@
 | - | Web Editor 支持 `category` 编辑 | 编辑器与数据模型一致 |
 | - | `--tui-web` 参数支持 | textual serve 浏览器模式 |
 | - | TUI 详情页滚动修复 | `VerticalScroll` + `height/width: 1fr` |
-| - | Back 按钮优化 | `Static("←")` + `Horizontal` 左右分栏，高度 1 行 |
+| - | Back 按钮优化 | `Button("←")` + `Horizontal` 左右分栏，高度 1 行 |
 | - | 主页布局 2:2:1 | Contact+Intro : Experience : Other = 2:2:1 |
 | - | Summary Markdown 统一支持 | TUI 双 Markdown 区域，Web/PDF 统一渲染 |
 | - | 去掉 TUI "单击行查看详情" 提示 | 节省空间 |
@@ -19,7 +19,7 @@
 | - | 测试脚本精简 | `tests/ai_screening_test.py` 基础验证 |
 | - | Seed 数据含 Markdown | summary 字段含粗体、列表 |
 | - | 创建项目文档体系 | PROJECT, STANDARDS, PROGRESS, DECISIONS, SESSION |
-| - | pytest 单元测试覆盖 | database / models / pdf_exporter / web_editor / web_viewer（61 个用例） |
+| - | pytest 单元测试覆盖 | database / models / pdf_exporter / web_editor / web_viewer / clickable_table / main_init_db（79 个用例） |
 | - | Web Editor Markdown 实时预览 | 前端 sanitizeHtml + 工具栏 |
 | - | 目录结构优化 | templates/ 提取、docs/ 归档、init_db.py 合并到 main.py |
 

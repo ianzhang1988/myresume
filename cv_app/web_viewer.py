@@ -3,6 +3,7 @@ import markdown as md_lib
 from flask import Flask, render_template_string
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 from .models import RenderedExperience, RenderedOtherInfo
+from .text_utils import strip_duplicate_heading
 
 
 def _split_name(contacts):
@@ -33,6 +34,9 @@ def view():
     main_contacts = []
     website = None
     for c in contact_others:
+        if c.type == "Phone":
+            # 与 TUI 端对齐：网页不展示电话号码（防爬虫/隐私）
+            continue
         if getattr(c, "category", "main") == "link":
             website = c
         else:
@@ -56,7 +60,7 @@ def view():
             period=exp.period,
             company=exp.company,
             summary_html=md_lib.markdown(exp.summary),
-            detail_html=md_lib.markdown(exp.detail_markdown),
+            detail_html=md_lib.markdown(strip_duplicate_heading(exp.detail_markdown, exp.company)),
             sort_order=exp.sort_order,
         )
         for exp in experiences
@@ -67,7 +71,7 @@ def view():
             id=item.id,
             title=item.title,
             summary_html=md_lib.markdown(item.summary),
-            detail_html=md_lib.markdown(item.detail_markdown),
+            detail_html=md_lib.markdown(strip_duplicate_heading(item.detail_markdown, item.title)),
             sort_order=item.sort_order,
         )
         for item in others

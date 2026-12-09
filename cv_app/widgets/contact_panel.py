@@ -46,7 +46,7 @@ class ContactPanel(Widget):
             elif c.category == "link":
                 website = f"{c.type}: {c.value}"
             elif c.type == "Phone":
-                continue
+                continue  # 刻意隐藏电话号码（防爬虫抓取），见 DECISIONS.md D10；PDF 端正常显示
             else:
                 main_parts.append(f"{c.type}: {c.value}")
         yield Static(name, id="name_text")

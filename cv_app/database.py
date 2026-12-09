@@ -32,12 +32,15 @@ def _column_exists(cursor, table_name: str, column_name: str) -> bool:
 
 def _get_schema_version(cursor) -> int:
     cursor.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY)")
-    row = cursor.execute("SELECT version FROM schema_version").fetchone()
-    return row[0] if row else 0
+    # 取 MAX 兼容历史遗留的多行数据；空表时 MAX 返回 NULL
+    row = cursor.execute("SELECT MAX(version) FROM schema_version").fetchone()
+    return row[0] if row and row[0] is not None else 0
 
 
 def _set_schema_version(cursor, version: int) -> None:
-    cursor.execute("INSERT OR REPLACE INTO schema_version (version) VALUES (?)", (version,))
+    # version 是主键，INSERT OR REPLACE 会堆积多行；先清空再插入保证恒为单行
+    cursor.execute("DELETE FROM schema_version")
+    cursor.execute("INSERT INTO schema_version (version) VALUES (?)", (version,))
 
 
 def _migrate_1_add_contact_category(cursor) -> None:

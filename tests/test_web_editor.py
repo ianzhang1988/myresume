@@ -54,6 +54,22 @@ class TestAddRoute:
         resp = client.get("/add/unknown")
         assert resp.status_code == 302  # redirect
 
+    def test_add_contact_renders_category_select(self, client):
+        """枚举字段 category 应渲染为下拉框。"""
+        resp = client.get("/add/contact")
+        html = resp.data.decode("utf-8")
+        assert "<select" in html
+        assert '<option value="main">main</option>' in html
+        assert '<option value="link">link</option>' in html
+
+    def test_add_intro_renders_section_type_select(self, client):
+        """枚举字段 section_type 应渲染为下拉框。"""
+        resp = client.get("/add/intro")
+        html = resp.data.decode("utf-8")
+        assert "<select" in html
+        assert '<option value="basic">basic</option>' in html
+        assert '<option value="skills">skills</option>' in html
+
 
 class TestSaveRoute:
     def test_create_new_record(self, client):
@@ -79,6 +95,37 @@ class TestSaveRoute:
     def test_unknown_table_redirects(self, client):
         resp = client.post("/save/unknown/0", data={"x": "y"})
         assert resp.status_code == 302
+
+    def test_empty_sort_order_saved_as_integer_zero(self, client, temp_db):
+        """清空的 number 输入框应以整数 0 入库，而不是空串。"""
+        resp = client.post(
+            "/save/contact/0",
+            data={"type": "Phone", "value": "000", "sort_order": "", "category": "main"},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        conn = sqlite3.connect(temp_db)
+        row = conn.execute(
+            "SELECT sort_order, typeof(sort_order) FROM contact WHERE value = '000'"
+        ).fetchone()
+        conn.close()
+        assert row is not None
+        assert row[0] == 0
+        assert row[1] == "integer"
+
+    def test_non_integer_sort_order_rejected(self, client, temp_db):
+        """非整数 sort_order 应拒绝保存并提示错误。"""
+        resp = client.post(
+            "/save/contact/0",
+            data={"type": "Phone", "value": "111", "sort_order": "abc", "category": "main"},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        assert "必须是整数" in resp.data.decode("utf-8")
+        conn = sqlite3.connect(temp_db)
+        row = conn.execute("SELECT id FROM contact WHERE value = '111'").fetchone()
+        conn.close()
+        assert row is None
 
 
 class TestDeleteRoute:

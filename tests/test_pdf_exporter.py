@@ -68,6 +68,20 @@ class TestPrepareHtml:
         assert "内部评估" in html
         assert "HR 备注" in html
 
+    def test_company_name_is_html_escaped(self, temp_db):
+        """含 HTML 特殊字符的公司名应被转义（模板 autoescape）。"""
+        import sqlite3
+        conn = sqlite3.connect(temp_db)
+        conn.execute(
+            "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
+            ("2023.01 - 至今", "A<B Corp", "dev", "some detail", 9),
+        )
+        conn.commit()
+        conn.close()
+        html = _prepare_html()
+        assert "A&lt;B Corp" in html
+        assert "A<B Corp" not in html
+
     def test_summary_markdown_rendered(self, temp_db):
         html = _prepare_html()
         # summary has "**Backend**" which should render as <strong>Backend</strong>

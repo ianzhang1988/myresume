@@ -21,7 +21,7 @@
     .btn:hover { opacity: 0.9; }
     .actions { margin-top: 10px; }
     label { display: block; margin-top: 15px; font-weight: 600; }
-    input[type="text"], input[type="number"], textarea { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
+    input[type="text"], input[type="number"], textarea, select { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-family: inherit; font-size: 14px; }
     textarea { min-height: 120px; resize: vertical; }
     .form-actions { margin-top: 20px; }
     .flash { padding: 10px 15px; margin-bottom: 15px; border-radius: 4px; }
@@ -79,6 +79,12 @@
         </div>
         <textarea id="{{ col }}" name="{{ col }}">{{ row[col] if row else '' }}</textarea>
         <div class="md-preview" id="preview-{{ col }}"><i>Preview will appear here...</i></div>
+      {% elif schema.types[col] == 'select' %}
+        <select id="{{ col }}" name="{{ col }}">
+          {% for opt in schema.options[col] %}
+            <option value="{{ opt }}"{% if row and row[col] == opt %} selected{% endif %}>{{ opt }}</option>
+          {% endfor %}
+        </select>
       {% elif schema.types[col] == 'number' %}
         <input type="number" id="{{ col }}" name="{{ col }}" value="{{ row[col] if row else 0 }}">
       {% else %}

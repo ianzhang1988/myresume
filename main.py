@@ -2,6 +2,7 @@
 """CLI entry point for CV TUI, PDF export, Web viewer/editor, and DB init."""
 
 import argparse
+import errno
 import os
 import subprocess
 import sys
@@ -20,7 +21,7 @@ SAMPLE_DATA = {
         ("Name", "张三", 1, "main"),
         ("Email", "example@email.com", 2, "main"),
         ("Phone", "+86 138-0000-0000", 3, "main"),
-        ("GitHub", "github.com/example", 4, "main"),
+        ("GitHub", "https://github.com/example", 4, "link"),
         ("访问简历查看详情", "http://localhost:8080/resume", 5, "link"),
     ],
     "intro": [
@@ -135,25 +136,20 @@ def main():
         print("Database initialized with sample data.")
         return
 
-    if args.pdf:
+    if args.pdf is not None:
+        if not args.pdf:
+            print("Error: --pdf requires a non-empty output path.")
+            sys.exit(1)
         export_pdf(args.pdf, full_detail=args.full_detail)
         print(f"PDF exported successfully to: {args.pdf}")
     elif args.edit:
         port = args.port if args.port is not None else 5000
         print(f"Starting web editor at http://{args.host}:{port}")
-        try:
-            run_editor(host=args.host, port=port)
-        except OSError:
-            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
-            sys.exit(1)
+        run_editor(host=args.host, port=port)
     elif args.web:
         port = args.port if args.port is not None else 8080
         print(f"Starting web viewer at http://{args.host}:{port}")
-        try:
-            run_viewer(host=args.host, port=port)
-        except OSError:
-            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
-            sys.exit(1)
+        run_viewer(host=args.host, port=port)
     elif args.tui_web:
         port = args.port if args.port is not None else 8080
         script_path = os.path.abspath(__file__)
@@ -166,8 +162,11 @@ def main():
         print(f"Serving TUI on http://{args.host}:{port}")
         try:
             server.serve()
-        except OSError:
-            print(f"Error: Port {port} is already in use. Please specify a different port with --port")
+        except OSError as e:
+            if e.errno == errno.EADDRINUSE:
+                print(f"Error: Port {port} is already in use. Please specify a different port with --port")
+            else:
+                print(f"Error: {e}")
             sys.exit(1)
         except KeyboardInterrupt:
             pass

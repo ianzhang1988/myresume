@@ -1,5 +1,5 @@
 from textual.widget import Widget
-from textual.widgets import Markdown
+from textual.widgets import Button, Markdown
 from textual.containers import Vertical
 from textual.widgets import ContentSwitcher
 from textual.app import ComposeResult
@@ -63,7 +63,12 @@ class ExperiencePanel(Widget):
         detail.update_content(title=exp.company, detail_markdown=exp.detail_markdown, summary=exp.summary)
         switcher = self.query_one("#exp_switcher", ContentSwitcher)
         switcher.current = "exp_detail"
+        # 鼠标点击进入详情后原焦点表格被隐藏，把焦点交给返回按钮，
+        # 否则 Esc 无人接收（Esc 未绑定在 Button 上会冒泡到 DetailView.on_key）
+        detail.query_one("#back_button", Button).focus()
 
     def on_detail_view_back_pressed(self, event: DetailView.BackPressed) -> None:
         switcher = self.query_one("#exp_switcher", ContentSwitcher)
         switcher.current = "exp_table"
+        # 切回表格后把焦点还给表格
+        self.query_one("#exp_table", ClickableDataTable).focus()

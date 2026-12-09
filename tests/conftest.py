@@ -13,10 +13,8 @@ def temp_db(monkeypatch):
     os.close(fd)
 
     import cv_app.database as db_module
-    import cv_app.web_editor as editor_module
 
     monkeypatch.setattr(db_module, "DB_PATH", path)
-    monkeypatch.setattr(editor_module, "DB_PATH", path)
 
     db_module.init_schema()
 

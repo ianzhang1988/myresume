@@ -4,6 +4,7 @@ import fitz
 from jinja2 import Template
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 from .models import RenderedExperience, RenderedOtherInfo
+from .text_utils import strip_duplicate_heading as _strip_duplicate_heading
 
 
 PDF_TEMPLATE = """<!doctype html>
@@ -201,18 +202,6 @@ PDF_TEMPLATE = """<!doctype html>
 """
 
 
-def _strip_duplicate_heading(detail_markdown: str, title: str) -> str:
-    """Remove the first markdown heading if it exactly matches the title."""
-    lines = detail_markdown.split("\n")
-    if not lines:
-        return detail_markdown
-    first = lines[0].strip()
-    for prefix in ("# ", "## ", "### "):
-        if first == prefix + title:
-            return "\n".join(lines[1:]).strip()
-    return detail_markdown
-
-
 def _prepare_html(full_detail: bool = False) -> str:
     """Fetch resume data, render markdown to HTML, and return the complete HTML string."""
     contacts = get_contacts()
@@ -267,7 +256,7 @@ def _prepare_html(full_detail: bool = False) -> str:
         for item in others
     ]
 
-    template = Template(PDF_TEMPLATE)
+    template = Template(PDF_TEMPLATE, autoescape=True)
     return template.render(
         name=name,
         main_contacts=main_contacts,
