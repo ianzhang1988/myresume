@@ -86,14 +86,15 @@ CV/
 │   └── reviews/
 ├── tests/                  # pytest 测试套件（8 个文件，61 个用例）
 ├── main.py                 # CLI 入口
-└── requirements.txt
+├── pyproject.toml          # 依赖描述（uv 管理）
+└── uv.lock                 # 依赖锁定文件
 ```
 
 ## 快速开始
 
 ```bash
 # 1. 安装依赖
-pip install -r requirements.txt
+uv sync
 
 # 2. 初始化数据库
 python main.py --init-db

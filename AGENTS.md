@@ -9,7 +9,7 @@
 - 项目目录 `/workspace/CV` 与宿主机（host）**共享挂载**：写进项目的文件 host 都可见。因此容器与 host 的虚拟环境必须分开，互不覆盖。
 - **虚拟环境约定**：
   - `.venv/` — **host 专用**，容器内不可用（其 python 指向 host 路径），容器中不要动它
-  - `.venv-container/` — **容器专用**（Python 3.13，已安装 `requirements.txt` 全部依赖），已加入 `.gitignore`
+  - `.venv-container/` — **容器专用**（Python 3.13，已安装 `pyproject.toml` 全部依赖），已加入 `.gitignore`
 - 容器中所有 Python 命令必须使用 `.venv-container` 的解释器，例如：
 
 ```bash
@@ -21,15 +21,20 @@
 .venv-container/bin/python main.py --web
 ```
 
-- 如需在容器中重建环境（`.venv-container` 损坏或缺失时）：
+- **依赖管理用 uv**（`pyproject.toml` + `uv.lock`，锁文件提交 git）：
+  - 项目约定虚拟环境目录非默认的 `.venv`，容器内 uv 命令必须带 `UV_PROJECT_ENVIRONMENT=.venv-container`
+  - host 直接用 `uv sync`（写入 `.venv`，host 是 Python 3.12，`requires-python = ">=3.12"` 两端兼容，uv.lock 通用）
 
 ```bash
-uv venv --python 3.13 .venv-container
-uv pip install --python .venv-container/bin/python -r requirements.txt \
-    -i https://pypi.tuna.tsinghua.edu.cn/simple
+# 容器中重建/同步环境（.venv-container 损坏或缺失时）
+UV_PROJECT_ENVIRONMENT=.venv-container uv sync --python 3.13
+
+# 新增依赖（自动更新 pyproject.toml 与 uv.lock）
+UV_PROJECT_ENVIRONMENT=.venv-container uv add <pkg>          # 运行时依赖
+UV_PROJECT_ENVIRONMENT=.venv-container uv add --group dev <pkg>  # 开发依赖
 ```
 
-- 注意：容器访问 PyPI 官方源极慢，安装依赖请使用清华镜像（`-i https://pypi.tuna.tsinghua.edu.cn/simple`）。
+- 清华镜像已写入 `pyproject.toml` 的 `[[tool.uv.index]]`，uv 命令无需再手动指定 `-i`。
 - 历史教训：项目根目录曾有一个 `.venv`，其 python 符号链接指向容器内不存在的 `/usr/bin/python3`（venv 不可跨环境复用）。**不要在容器中使用或修改 `.venv/`**。
 
 ## 项目文档索引

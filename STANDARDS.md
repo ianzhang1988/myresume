@@ -51,18 +51,12 @@
 
 ## 依赖管理
 
-```
-# requirements.txt
-textual
-markdown
-flask
-pymupdf
-jinja2
-textual-dev
-pytest
-```
-
-新增依赖需更新 `requirements.txt` 并说明用途。
+- 用 **uv** 管理：`pyproject.toml`（依赖描述）+ `uv.lock`（锁定文件，提交 git）
+- 运行时依赖：`textual` / `markdown` / `flask` / `pymupdf` / `jinja2`
+- 开发依赖（`[dependency-groups] dev`）：`pytest` / `textual-dev`
+- `requires-python = ">=3.12"`：host（3.12）与容器（3.13）共用一份 uv.lock
+- 新增依赖用 `uv add <pkg>`（开发依赖加 `--group dev`），不手改锁文件；容器内命令需带 `UV_PROJECT_ENVIRONMENT=.venv-container`（见 AGENTS.md）
+- 升级依赖是显式操作（`uv lock --upgrade`）：TUI 组件依赖 Textual 私有 API，升级 textual 后必须跑全套测试
 
 ## 文档维护
 

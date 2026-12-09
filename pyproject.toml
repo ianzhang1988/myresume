@@ -1,0 +1,27 @@
+[project]
+name = "cv-textual-viewer"
+version = "0.1.0"
+description = "基于 SQLite 的简历展示与编辑工具（TUI / Web / PDF 四端输出）"
+requires-python = ">=3.12"
+dependencies = [
+    "textual",
+    "markdown",
+    "flask",
+    "pymupdf",
+    "jinja2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "textual-dev",
+]
+
+[tool.uv]
+# 应用项目（非库）：不构建/安装自身，只管依赖
+package = false
+
+[[tool.uv.index]]
+# 容器/国内环境访问 PyPI 官方源极慢，默认走清华镜像
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true

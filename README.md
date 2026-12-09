@@ -35,15 +35,16 @@ CV/
 │   └── reviews/
 ├── tests/                # pytest 测试套件
 ├── main.py               # CLI 入口
-├── requirements.txt
+├── pyproject.toml        # 依赖描述（uv 管理）
+├── uv.lock               # 依赖锁定文件
 └── README.md
 ```
 
 ## 快速开始
 
 ```bash
-# 1. 安装依赖
-pip install -r requirements.txt
+# 1. 安装依赖（需要 uv：https://docs.astral.sh/uv/）
+uv sync
 
 # 2. 初始化数据库（表非空时需加 --force 确认覆盖）
 python main.py --init-db
