@@ -45,3 +45,4 @@ UV_PROJECT_ENVIRONMENT=.venv-container uv add --group dev <pkg>  # 开发依赖
 - [need_improve.md](need_improve.md) — 待改进项与改进流程要求
 - [SESSION.md](SESSION.md) — 当前会话上下文（每次会话后更新）
 - [docs/testing-guidelines.md](docs/testing-guidelines.md) — 测试编写指导原则（写/改测试前必读）
+- [docs/ai-screening-guide.md](docs/ai-screening-guide.md) — AI 筛选应对指南（零风险有效做法；编辑器「写作指导」入口的数据源）
