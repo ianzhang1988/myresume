@@ -182,3 +182,48 @@ class TestGetOtherInfos:
         others = get_other_infos()
         assert others and all(isinstance(o, OtherInfo) for o in others)
         assert "Open Source" in {o.title for o in others}
+
+
+class TestConnectionManagement:
+    """连接管理：Flask 请求内共享连接（g.db + teardown 关闭），非请求场景每操作一连接；WAL/busy_timeout 生效。"""
+
+    def _make_app(self):
+        from flask import Flask
+        app = Flask(__name__)
+        db_module.register_teardown(app)
+        return app
+
+    def test_request_context_shares_one_connection(self, temp_db):
+        """同一请求内两次 get_db 拿到同一连接对象（请求级事务快照的前提）。"""
+        app = self._make_app()
+        with app.test_request_context():
+            with db_module.get_db() as c1, db_module.get_db() as c2:
+                assert c1 is c2
+
+    def test_teardown_closes_request_connection(self, temp_db):
+        """请求结束（app context 退出）后 g.db 被关闭并移除。"""
+        from flask import g
+        app = self._make_app()
+        with app.test_request_context():
+            with db_module.get_db() as conn:
+                pass
+            assert "db" in g
+        # context 已退出：连接已被 teardown 关闭（再操作抛 ProgrammingError）
+        with pytest.raises(sqlite3.ProgrammingError):
+            conn.execute("SELECT 1")
+
+    def test_no_request_context_opens_fresh_connection_per_call(self, temp_db):
+        """非请求场景（CLI/TUI 路径）：每次 get_db 独立连接、退出即关。"""
+        with db_module.get_db() as c1:
+            pass
+        with db_module.get_db() as c2:
+            pass
+        assert c1 is not c2
+        with pytest.raises(sqlite3.ProgrammingError):
+            c1.execute("SELECT 1")
+
+    def test_connections_use_wal_and_busy_timeout(self, temp_db):
+        """WAL 持久化在库文件头（读验证）；busy_timeout 每连接生效。"""
+        with db_module.get_db() as conn:
+            assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+            assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000

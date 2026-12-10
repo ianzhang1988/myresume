@@ -1,7 +1,7 @@
 import os
 import markdown as md_lib
 from flask import Flask, render_template_string, abort
-from .database import get_contacts, get_intros, get_experiences, get_other_infos
+from .database import get_contacts, get_intros, get_experiences, get_other_infos, register_teardown
 from .models import RenderedExperience, RenderedOtherInfo
 from .text_utils import strip_duplicate_heading
 from . import variants as variants_service
@@ -19,6 +19,7 @@ def _split_name(contacts):
 
 
 app = Flask(__name__)
+register_teardown(app)  # 请求级连接：get_db 的 g.db 在请求结束统一关闭
 
 _TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
 

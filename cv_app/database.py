@@ -2,19 +2,45 @@ import sqlite3
 import os
 from contextlib import contextmanager
 from typing import List, Generator
+from flask import g, has_app_context
 from .models import Contact, Intro, Experience, OtherInfo
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "..", "cv_data", "resume.db")
 
 
-@contextmanager
-def get_db() -> Generator[sqlite3.Connection, None, None]:
+def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    try:
-        yield conn
-    finally:
-        conn.close()
+    # WAL：读写不互斥、写者不互撞（持久化在库文件头，幂等）；
+    # busy_timeout：遇锁等待而非立即报错（每连接生效）
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    return conn
+
+
+@contextmanager
+def get_db() -> Generator[sqlite3.Connection, None, None]:
+    """Flask 请求内共享一个连接（flask.g，请求级事务快照，teardown 统一关）；
+    非请求场景（CLI/TUI/脚本）每次操作独立连接。"""
+    if has_app_context():
+        if "db" not in g:
+            g.db = _connect()
+        yield g.db
+    else:
+        conn = _connect()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+
+def register_teardown(app) -> None:
+    """在 Flask app 上注册请求结束时的连接清理（配合 get_db 的 g.db）。"""
+    @app.teardown_appcontext
+    def _close_db(exc):
+        db = g.pop("db", None)
+        if db is not None:
+            db.close()
 
 
 def _table_exists(cursor, table_name: str) -> bool:

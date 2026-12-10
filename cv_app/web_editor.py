@@ -2,12 +2,13 @@ import os
 import sqlite3
 import markdown as md_lib
 from flask import Flask, render_template_string, request, redirect, url_for, flash
-from .database import get_db
+from .database import get_db, register_teardown
 from .database import VARIANT_TABLES as _VARIANT_TABLES
 from . import variants as variants_service
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(16)
+register_teardown(app)  # 请求级连接：get_db 的 g.db 在请求结束统一关闭
 
 TABLE_SCHEMAS = {
     "contact": {

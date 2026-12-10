@@ -276,3 +276,39 @@
 - 附带修复 fix_list B3（隐形 div 循环内注入）与 B4（`.item:last-child`
   永不命中）——隐藏 div 删除后两处问题载体消失
 - D04 标记废弃，保留为历史存档
+
+## D12: 数据库连接管理 — 请求级连接（flask.g）+ WAL/busy_timeout
+
+**日期**: 2026-12-10
+**状态**: 已实施
+
+### 背景
+
+原 `get_db()` 为"每操作一连接"：一个 HTTP 请求内多个 getter 各开各的连接，
+同一请求可能读到不同事务快照（正确性隐患）；SQLite 生产部署也缺少
+WAL/busy_timeout 标准配置。
+
+### 决策
+
+1. **Flask 请求内共享连接**：`get_db()` 检测 `has_app_context()`，请求内连接
+   存 `flask.g`，两个 Flask app 通过 `register_teardown(app)` 注册
+   `teardown_appcontext` 统一关闭——Flask 官方教程的 canonical 模式
+2. **非请求场景（CLI/TUI/脚本）维持每操作一连接**：线程安全零负担，
+   open 文件实测仅 0.2ms，无优化必要
+3. **每个连接执行** `PRAGMA journal_mode=WAL`（持久化于库文件头，幂等）与
+   `PRAGMA busy_timeout=5000`（每连接生效）
+
+### 不做什么（及理由）
+
+- **连接池 / SQLAlchemy**：SQLite 嵌入式、建连微秒级，业界共识无需池化
+  （SQLAlchemy 官方对 SQLite 默认 NullPool）；等出现真实写并发瓶颈再评估
+- **全局单连接 / `:memory:` 共享缓存**：前者与 Flask 多线程冲突需加锁串行化，
+  后者需 shared-cache URI 改造且收益被 tmpfs 方案覆盖
+
+### 影响
+
+- `cv_app/database.py`：`_connect()`（含 PRAGMA）+ `get_db()` 双路径 +
+  `register_teardown()`；`web_viewer.py` / `web_editor.py` 各注册一行
+- 生产库 `resume.db` 首次连接后转为 WAL（出现 `resume.db-wal/-shm` 副文件，
+  属正常现象；`cv_data/` 已 gitignore）
+- 测试：conftest 清理 WAL 副文件；新增 4 条连接管理用例
