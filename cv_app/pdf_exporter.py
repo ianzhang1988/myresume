@@ -166,7 +166,7 @@ PDF_TEMPLATE = """<!doctype html>
   <h2>Work Experience</h2>
   {% for exp in experiences %}
   <div class="item">
-    <div class="item-header">{{ exp.period }} — {{ exp.company }}</div>
+    <div class="item-header">{{ exp.period }} — {{ exp.company }}{% if exp.position %} · {{ exp.position }}{% endif %}</div>
     <div class="item-summary">{{ exp.summary_html | safe }}</div>
     {% if full_detail %}
     <div class="item-detail">{{ exp.detail_html | safe }}</div>
@@ -230,6 +230,7 @@ def _prepare_html(full_detail: bool = False, variant_id=None) -> str:
             id=exp.id,
             period=exp.period,
             company=exp.company,
+            position=exp.position,
             summary_html=md_lib.markdown(exp.summary),
             detail_html=md_lib.markdown(_strip_duplicate_heading(exp.detail_markdown, exp.company)),
             sort_order=exp.sort_order,

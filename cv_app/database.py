@@ -107,10 +107,17 @@ def _migrate_2_add_variants(cursor) -> None:
             cursor.execute(f"ALTER TABLE {table} ADD COLUMN origin_row_id INTEGER")
 
 
+def _migrate_3_add_experience_position(cursor) -> None:
+    """Migration 3: add position column to experience table."""
+    if _table_exists(cursor, "experience") and not _column_exists(cursor, "experience", "position"):
+        cursor.execute("ALTER TABLE experience ADD COLUMN position TEXT NOT NULL DEFAULT ''")
+
+
 # 迁移注册表：版本号 -> 迁移函数。新增迁移只需编写函数并在此注册一行。
 MIGRATIONS = {
     1: _migrate_1_add_contact_category,
     2: _migrate_2_add_variants,
+    3: _migrate_3_add_experience_position,
 }
 
 
@@ -141,6 +148,7 @@ def init_schema():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 period TEXT NOT NULL,
                 company TEXT NOT NULL,
+                position TEXT NOT NULL DEFAULT '',
                 summary TEXT NOT NULL,
                 detail_markdown TEXT NOT NULL,
                 sort_order INTEGER NOT NULL DEFAULT 0,
@@ -205,7 +213,7 @@ def get_experiences(variant_id=None) -> List[Experience]:
     with get_db() as conn:
         cur = conn.cursor()
         cur.execute(
-            f"SELECT id, period, company, summary, detail_markdown, sort_order FROM experience WHERE {where} ORDER BY sort_order, id",
+            f"SELECT id, period, company, position, summary, detail_markdown, sort_order FROM experience WHERE {where} ORDER BY sort_order, id",
             params,
         )
         rows = cur.fetchall()

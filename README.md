@@ -118,7 +118,7 @@ python main.py --pdf resume.pdf --full-detail
 |------|------|
 | `contact` | 联系方式（邮箱、电话、GitHub 等），含 `category` 字段控制渲染方式：`main`（联系方式，纯文本）、`link`（可点击链接）。姓名的大号渲染由 `type == "Name"` 判断，与 `category` 无关 |
 | `intro` | 简介（`basic` 基础介绍 / `skills` 技能介绍），支持 Markdown |
-| `experience` | 工作经历（时间、公司、简述、详细 Markdown） |
+| `experience` | 工作经历（时间、公司、职位、简述、详细 Markdown） |
 | `other_info` | 其他信息（标题、简述、详细 Markdown） |
 
 ## 更多文档

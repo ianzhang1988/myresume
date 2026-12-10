@@ -119,7 +119,7 @@ python main.py --tui-web --port 8000
 ```sql
 contact(id, type, value, sort_order, category)
 intro(id, section_type, content, sort_order)
-experience(id, period, company, summary, detail_markdown, sort_order)
+experience(id, period, company, position, summary, detail_markdown, sort_order)
 other_info(id, title, summary, detail_markdown, sort_order)
 ```
 

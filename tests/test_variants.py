@@ -60,7 +60,7 @@ def test_migration_2_fresh_db_has_variant_schema(temp_db):
         assert {"variant_id", "origin_row_id"} <= cols
     version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
     conn.close()
-    assert version == 2
+    assert version == 3
 
 
 def test_migration_2_upgrades_v1_db(tmp_path, monkeypatch):
@@ -116,7 +116,7 @@ def test_migration_2_upgrades_v1_db(tmp_path, monkeypatch):
     assert row["variant_id"] is None
     version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
     conn.close()
-    assert version == 2
+    assert version == 3
 
 
 # ---------- create_variant ----------
@@ -386,7 +386,7 @@ def test_get_variant_rows_returns_origin_ids_and_content(temp_db):
     }
     assert {r["origin_row_id"] for r in rows["experience"]} == master_ids
     for r in rows["experience"]:
-        assert {"variant_row_id", "origin_row_id", "period", "company",
+        assert {"variant_row_id", "origin_row_id", "period", "company", "position",
                 "summary", "detail_markdown", "sort_order"} <= set(r)
     with pytest.raises(ValueError):
         get_variant_rows(999999)

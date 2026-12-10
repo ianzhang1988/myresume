@@ -26,6 +26,7 @@ class Experience:
     summary: str
     detail_markdown: str
     sort_order: int
+    position: str = ""  # 职位，旧数据可为空
     id: Optional[int] = None  # 数据库 AUTOINCREMENT，写入 DAO 时可省略
 
 
@@ -44,6 +45,7 @@ class RenderedExperience:
     id: int
     period: str
     company: str
+    position: str
     summary_html: str
     detail_html: str
     sort_order: int

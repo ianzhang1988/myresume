@@ -66,6 +66,7 @@ def test_insert_sample_data_on_fresh_db_without_sqlite_sequence(monkeypatch, tmp
         CREATE TABLE intro (id INTEGER PRIMARY KEY, section_type TEXT NOT NULL,
                             content TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE experience (id INTEGER PRIMARY KEY, period TEXT NOT NULL, company TEXT NOT NULL,
+                                 position TEXT NOT NULL DEFAULT '',
                                  summary TEXT NOT NULL, detail_markdown TEXT NOT NULL,
                                  sort_order INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE other_info (id INTEGER PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL,

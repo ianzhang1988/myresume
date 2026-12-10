@@ -49,17 +49,18 @@ def temp_db(monkeypatch):
 
     # Seed experience (including one with empty detail to test edge case)
     # NOTE: 同样以与 sort_order 相反的顺序插入（见上方 contact 注释）。
+    # position 留空一行（FirstJob），覆盖「空职位不显示分隔符」分支
     cur.execute(
-        "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ("2018.01 - 2020.05", "FirstJob", "Junior dev", "", 2),
+        "INSERT INTO experience (period, company, position, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        ("2018.01 - 2020.05", "FirstJob", "", "Junior dev", "", 2),
     )
     cur.execute(
-        "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ("2020.06 - 2022.02", "OldInc", "Full-stack dev", "OldInc\n- Frontend\n- Backend", 1),
+        "INSERT INTO experience (period, company, position, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        ("2020.06 - 2022.02", "OldInc", "Full-stack Engineer", "Full-stack dev", "OldInc\n- Frontend\n- Backend", 1),
     )
     cur.execute(
-        "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
-        ("2022.03 - 至今", "TestCorp", "**Backend** engineer", "## Responsibilities\n- API design\n- Performance tuning", 0),
+        "INSERT INTO experience (period, company, position, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
+        ("2022.03 - 至今", "TestCorp", "Senior Backend Engineer", "**Backend** engineer", "## Responsibilities\n- API design\n- Performance tuning", 0),
     )
 
     # Seed other_info (2 items to test sort_order)

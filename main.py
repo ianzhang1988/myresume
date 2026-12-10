@@ -33,14 +33,16 @@ SAMPLE_DATA = {
         (
             "2022.03 - 至今",
             "某知名互联网公司",
-            "**高级后端工程师**，负责核心交易系统的架构设计与性能优化。主导微服务化改造，P99 延迟降低 **40%**\n\n- 设计高并发交易核心系统\n- 推动服务网格化改造",
+            "高级后端工程师",
+            "负责核心交易系统的架构设计与性能优化。主导微服务化改造，P99 延迟降低 **40%**\n\n- 设计高并发交易核心系统\n- 推动服务网格化改造",
             "# 高级后端工程师\n\n## 主要职责\n- 设计并落地高并发交易核心系统，日均处理订单量超千万\n- 推动服务网格化改造，将核心接口 P99 延迟降低 40%\n- 建立完善的可观测体系，包括链路追踪、指标监控与告警\n\n## 技术亮点\n- 基于 **Event Sourcing** 重构订单状态机，解决数据一致性问题\n- 自研分布式限流组件，支撑大促期间流量洪峰\n",
             1,
         ),
         (
             "2019.07 - 2022.02",
             "某创新科技企业",
-            "**后端工程师**，参与 SaaS 平台从 0 到 1 的建设。负责用户中心、权限管理与计费系统",
+            "后端工程师",
+            "参与 SaaS 平台从 0 到 1 的建设。负责用户中心、权限管理与计费系统",
             "# 后端工程师\n\n## 主要职责\n- 负责用户中心、权限管理、计费系统等中台模块开发\n- 设计多租户数据隔离方案，支持数千家企业客户\n\n## 技术亮点\n- 引入 GraphQL 统一 BFF 层，减少前端对接成本 30%\n- 搭建基于 GitLab CI + ArgoCD 的 DevOps 流水线\n",
             2,
         ),
@@ -170,7 +172,7 @@ def insert_sample_data(force: bool = False):
                 )
             elif table == "experience":
                 cur.executemany(
-                    "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO experience (period, company, position, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
                     rows,
                 )
             elif table == "other_info":

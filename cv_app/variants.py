@@ -17,7 +17,7 @@ from .database import get_db, VARIANT_TABLES
 # 各表可复制的业务列（不含 id / variant_id / origin_row_id）
 _TABLE_COLUMNS = {
     "intro": ["section_type", "content", "sort_order"],
-    "experience": ["period", "company", "summary", "detail_markdown", "sort_order"],
+    "experience": ["period", "company", "position", "summary", "detail_markdown", "sort_order"],
     "other_info": ["title", "summary", "detail_markdown", "sort_order"],
 }
 
@@ -27,7 +27,7 @@ _EDITABLE_FIELDS = {table: set(cols) for table, cols in _TABLE_COLUMNS.items()}
 # 关键词复验时参与拼接的文本列（sort_order 无文本语义）
 _TEXT_FIELDS = {
     "intro": ["content"],
-    "experience": ["period", "company", "summary", "detail_markdown"],
+    "experience": ["period", "company", "position", "summary", "detail_markdown"],
     "other_info": ["title", "summary", "detail_markdown"],
 }
 

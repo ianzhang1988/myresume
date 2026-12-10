@@ -49,7 +49,7 @@ python main.py --pdf 简历-<公司>-<岗位>.pdf --variant <公司-岗位>
 |---|---|
 | `table` | 仅允许 `intro` / `experience` / `other_info`（contact 不做变体） |
 | `origin_row_id` | master 源行 id，用 `variant show <name>` 查得；只能引用本变体快照里存在的行 |
-| `field` | 该表业务列之一（`intro`: content/section_type/sort_order；`experience`: period/company/summary/detail_markdown/sort_order；`other_info`: title/summary/detail_markdown/sort_order）；id/variant_id/origin_row_id 不可改 |
+| `field` | 该表业务列之一（`intro`: content/section_type/sort_order；`experience`: period/company/position/summary/detail_markdown/sort_order；`other_info`: title/summary/detail_markdown/sort_order）；id/variant_id/origin_row_id 不可改 |
 | `value` | 字符串，完整替换该字段（不是 diff 补丁） |
 | `reason` | 可选，改动理由；会打印在 apply 输出里供用户审批追溯 |
 | `keywords` | 可选，顶层数组；apply 后在变体全文中大小写不敏感复验每个词并打印 ✅/❌ |

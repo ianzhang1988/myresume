@@ -204,6 +204,7 @@ class TestExportPdf:
         doc.close()
         assert "Test User" in text, "PDF should contain name from seed data"
         assert "TestCorp" in text, "PDF should contain company from seed data"
+        assert "Senior Backend Engineer" in text, "PDF should contain position from seed data"
         assert "Open Source" in text, "PDF should contain other info title from seed data"
 
     def test_export_pdf_no_hidden_text_in_text_layer(self, temp_db, tmp_path):

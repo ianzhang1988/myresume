@@ -61,6 +61,7 @@ def _render(variant_id=None, banner=None):
             id=exp.id,
             period=exp.period,
             company=exp.company,
+            position=exp.position,
             summary_html=md_lib.markdown(exp.summary),
             detail_html=md_lib.markdown(strip_duplicate_heading(exp.detail_markdown, exp.company)),
             sort_order=exp.sort_order,
