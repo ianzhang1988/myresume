@@ -9,14 +9,14 @@
 
 # 待改进
 
-（当前无）
+1. 
 
 # 已完成的改进项
 （保留最近三条，完成的条目放到 finished_improvement.md 中归档）
 
-1. 未来可选增强三条（models id 统一 / PDF 原子写 / pymupdf 改名） | ✅ `Intro`/`Experience`/`OtherInfo` 的 `id` 改为 `Optional[int] = None` 移到末尾（与 `Contact` 一致，构造点全为关键字传参无影响）；`export_pdf` 改原子写（同目录 tempfile + `os.replace`，异常时清临时文件不留残缺、不覆盖旧文件），新增 S1 异常路径用例；`import fitz` 全局改 `import pymupdf as fitz`（pdf_exporter + 测试），FutureWarning 消除。用例 154→155 全绿（2026-12-10）
-2. 隐形文字功能下线（社区调研后拍板） | ✅ 调研（子 agent 网络调研 + USENIX Sec'26 测量论文）：隐藏载体期望值由正转负（检出即拒信/拉黑信号，VDA 对一切隐藏载体原理性有效），拍板走零风险敞口的可见内容策略；删除 PDF 模板与 viewer.html 共 6 段隐藏 div，删 `tests/ai_screening_test.py`（格式兼容性用例移入 test_pdf_exporter），隐形文字断言反转为“无隐藏载体”回归断言（HTML 无 color+font-size 隐藏 div、PDF 文本层无 <2pt span）；新增 D11、D04 标记废弃；STANDARDS 安全红线改为禁止重新引入；附带消解 fix_list B3/B4（2026-12-09）
-3. `reviews/test_report.md` 测试改进（29 条行动清单全量） | ✅ 按报告完成：P0 安全（ai_screening `run_tests()` temp 库化+删幻觉配置、S8 SQL 注入值落库回归、S9 服务端转义回归、隐形文字断言全部改属性断言不锁措辞/CSS 值）；P1 回归（旧库升级测试、CHECK 约束契约、CLI E1/E3 回归——A1/E1-3/D1/D2 上轮已修故直接绿）；P2 覆盖（新建 `test_main_cli.py` CLI 分派骨架 11 用例、`test_tui_app.py` TUI 3 用例破零、web_viewer 全走路由+联系人拆分/锚点/空库/转义、pdf B1-B5 边界与接线+C1 真实 PDF 文本层 ZWSP 验证、编辑器写路径升级 DB 状态断言+PRG+表单契约）；P3 简化（conftest seed 乱序救活排序橡皮图章、删恒真/回显/弱断言约 20 例、同构用例 parametrize 合并）。用例 79→101，全绿 ~15s；TUI 约定 asyncio.run 包装不装 pytest-asyncio（已写入 STANDARDS）；J1/J2 XSS 正则等 4 项依赖未修复 bug 的用例按拍板跳过（见下方"待 bug 修复后补测"）（2026-12-09）
+1. experience 表加职位字段 | ✅ 迁移 3（`ALTER TABLE ADD COLUMN position TEXT NOT NULL DEFAULT ''`，新建表同步加列）；全链路：`Experience`/`RenderedExperience` 模型、`get_experiences`、`variants.py` 快照列与关键词复验列、编辑器 schema（含一条「头衔真实范围内向 JD 靠拢」提示）、四端渲染 `时间 — 公司 · 职位`（空职位不出分隔符，TUI 表格加 Position 列）、示例数据职位独立成列（原 summary 开头粗体职位前缀移除）。真实库副本迁移实测通过（main() 启动自动跑 init_schema，下次启动即升级）；测试：版本断言 2→3、变体字段集/表单契约/seed 同步，新增 viewer 职位头渲染（含空职位分支）与 PDF 文本层职位断言，155→156 全绿（2026-12-10）
+2. 编辑页写作提示升级 | ✅ 排查确认提示功能早已存在（`3fc3cf7`），用户看不到系 host 编辑器旧进程缓存模块级 `TABLE_SCHEMAS`（模板逐请求读盘但 hints 在内存），重启即恢复；随后按反馈两轮迭代：① `.hint` 字号 12→14px、色 #888→#555；② 提示从单句升级为要点清单（hints 值改字符串列表，模板渲染 `<ul class="hint"><li>`，intro 按 section_type 切换逻辑不变），内容从 `docs/ai-screening-guide.md` 按字段蒸馏 2-4 条可执行要点（basic 4 条/skills 3 条/experience 3+2 条/other 2+1 条），`web_editor.py` 加注「hints 是 guide 蒸馏」注释保单一出处语义；测试锁结构+关键词不锁整句故零改动，155 用例全绿（2026-12-10）
+3. 未来可选增强三条（models id 统一 / PDF 原子写 / pymupdf 改名） | ✅ `Intro`/`Experience`/`OtherInfo` 的 `id` 改为 `Optional[int] = None` 移到末尾（与 `Contact` 一致，构造点全为关键字传参无影响）；`export_pdf` 改原子写（同目录 tempfile + `os.replace`，异常时清临时文件不留残缺、不覆盖旧文件），新增 S1 异常路径用例；`import fitz` 全局改 `import pymupdf as fitz`（pdf_exporter + 测试），FutureWarning 消除。用例 154→155 全绿（2026-12-10）
 
 # 未来可选增强（计划中）
 （当前无）

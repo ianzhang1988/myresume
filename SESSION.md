@@ -1,8 +1,24 @@
 # 当前会话状态（Session）
 
 > **Agent**: Kimi Code CLI  
-> **日期**: 2026-12-09  
-> **任务**: 实施队列全部完工（变体三步 + 解析层 P1/P3 + 编辑器提示/指导按钮）  
+> **日期**: 2026-12-10  
+> **任务**: 编辑页写作提示迭代 + experience 加职位字段  
+
+## 本次会话（2026-12-10）
+
+1. ✅ 写作提示排查：功能早已存在（`3fc3cf7`），用户看不到系 host 旧编辑器进程缓存模块级 `TABLE_SCHEMAS`，重启即恢复
+2. ✅ 提示两轮迭代：`.hint` 字号 12→14px/色 #888→#555；单句升级为要点清单（hints 值改字符串列表 → `<ul class="hint">`，内容蒸馏自 ai-screening-guide.md）
+3. ✅ experience 加 `position` 字段：迁移 3 + 全链路（模型/DAO/variants/编辑器/四端渲染 `时间 — 公司 · 职位`，空职位无分隔符）；真实库副本迁移实测通过，`main()` 启动自动迁移
+4. ✅ 测试 155→156 全绿；文档同步（README/PROJECT/variant-workflow/need_improve）
+5. 注意：生产库 resume.db 尚未实际迁移，下次任意 `main.py` 命令启动时自动升 v3，旧行职位为空可在编辑器补填
+6. ✅ 编辑器 Markdown 预览修复+架构升级：修复 JS 预览列表混排 bug（`-`/`1.` 不互相关闭、缩进层级被 trim 抹掉；实测服务端 Python-Markdown 嵌套需 4 空格缩进）；随后按用户拍板改双层预览——本地 JS 即时渲染 + 防抖 500ms POST `/preview` 服务端权威渲染覆盖（token 防乱序、失败静默回落本地），新增 3 条 `/preview` 用例，159 全绿
+8. ✅ `--web --edit` 双开：编辑器 daemon 线程 :5000 + 查看器主线程 :8080（Ctrl+C 同停）；双开时 --port 歧义报错 exit 1；新增 2 用例 + 容器内冒烟（双端口 200 + /preview 正常），163 全绿
+9. ✅ 连接管理正规化（D12）：`get_db` 请求级连接（flask.g + register_teardown，Flask 官方模式）+ 每连接 WAL/busy_timeout；非请求路径维持每操作一连接；新增 4 用例，167 全绿；生产库已转 WAL（-wal/-shm 副文件正常）。测试提速根因查明：容器 overlayfs fsync 81ms/次
+10. ✅ 测试提速落地（仅 tmpfs 方案）：conftest `_shm_dir()` 探测 /dev/shm 可写则测试库放 tmpfs、否则回落；167 用例 29.7s→5.7s；xdist/模板库方案按拍板不做；AGENTS.md 加注勿删
+11. ✅ Web 端空 detail 不渲染折叠箭头：viewer.html 按 `detail_html | trim` 判空——空则无 onclick/箭头/detail div，header 加 `.static`（cursor 还原）；锚点契约用例改只统计有 detail 的行，新增空 detail 无箭头用例；168 全绿
+7. ✅ variant CLI 可读性：裸 `variant` 从 argparse 一句 usage 改为打印 agent 快速上手（五步闭环 + changes.json 骨架 + 手册单一出处指针）并 exit 1；`variant --help` epilog 同步；新增 2 用例，161 全绿。副带效果：该次实跑触发 main() 自动迁移，生产库 resume.db 已升 v3
+
+## 上一轮（2026-12-09，前置 64601f3）
 
 ## 本次会话目标（收尾队列，前置 64601f3）
 
