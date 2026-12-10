@@ -77,6 +77,40 @@ class TestInitDbDispatch:
         assert calls == [1]
 
 
+class TestDualWebDispatch:
+    """--web --edit 双开：编辑器后台线程 + 查看器主线程，两端口同时起效。"""
+
+    def test_web_and_edit_starts_both(self, monkeypatch):
+        """拦住：双开时只起其一（elif 互斥回退）或端口拿错。"""
+        import threading
+        editor_started = threading.Event()
+        calls = []
+        monkeypatch.setattr(
+            main, "run_editor",
+            lambda **kw: (calls.append(("editor", kw)), editor_started.set()),
+        )
+        monkeypatch.setattr(main, "run_viewer", lambda **kw: calls.append(("viewer", kw)))
+        _set_argv(monkeypatch, "--web", "--edit")
+
+        main.main()
+        assert editor_started.wait(2), "编辑器线程未启动"
+        assert ("viewer", {"host": "127.0.0.1", "port": 8080}) in calls
+        assert ("editor", {"host": "127.0.0.1", "port": 5000}) in calls
+
+    def test_web_and_edit_rejects_port(self, monkeypatch, capsys):
+        """双开时 --port 有歧义 → exit 1，且两个 server 都未启动。"""
+        calls = []
+        monkeypatch.setattr(main, "run_editor", lambda **kw: calls.append(kw))
+        monkeypatch.setattr(main, "run_viewer", lambda **kw: calls.append(kw))
+        _set_argv(monkeypatch, "--web", "--edit", "--port", "9000")
+
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+        assert "歧义" in capsys.readouterr().out
+        assert calls == []
+
+
 class TestPortDispatch:
     @pytest.mark.parametrize(
         "flag,target,default_port",
@@ -138,6 +172,28 @@ class TestPdfDispatch:
 
 class TestVariantCLI:
     """variant 子命令：全部为服务层薄壳，哨兵断言参数透传与输出契约。"""
+
+    def test_bare_variant_prints_agent_quickstart(self, monkeypatch, capsys):
+        """裸 variant（无子命令）：打印 agent 快速上手（完整闭环 + 手册路径）并 exit 1。
+
+        拦住：无上下文的新 agent 会话面对 argparse 一句 usage 不知如何下手。
+        """
+        _set_argv(monkeypatch, "variant")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 1
+        out = capsys.readouterr().out
+        assert "variant create" in out and "variant apply" in out  # 完整闭环
+        assert "origin_row_id" in out  # changes.json schema 骨架
+        assert "docs/variant-workflow.md" in out  # 单一出处指针
+
+    def test_variant_help_shows_quickstart(self, monkeypatch, capsys):
+        """variant --help 的 epilog 同样带快速上手。"""
+        _set_argv(monkeypatch, "variant", "--help")
+        with pytest.raises(SystemExit) as exc:
+            main.main()
+        assert exc.value.code == 0
+        assert "docs/variant-workflow.md" in capsys.readouterr().out
 
     def test_create_reads_jd_and_prints_guidance(self, monkeypatch, tmp_path, capsys):
         """create：jd 文件内容透传服务层；输出含两份必读文档路径 + schema 骨架 + apply 模板。

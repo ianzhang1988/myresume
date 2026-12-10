@@ -74,9 +74,26 @@ _CHANGES_SCHEMA_HINT = """changes.json 格式（v1 仅 updates）:
                 "field": "summary", "value": "整段替换的新文本", "reason": "对齐理由"}],
    "keywords": ["可选，apply 后复验"]}"""
 
+# variant 无子命令时打印（也是 variant --help 的 epilog）：
+# 读者常是无上下文的新 agent 会话，给出完整闭环而不只是参数列表
+_VARIANT_QUICKSTART = f"""变体（per-JD 定制快照）agent 快速上手:
+  1. python main.py variant create --name <公司-岗位> --company <公司> --role <岗位> --jd-file jd.txt
+  2. python main.py variant show <name>            # 拿 origin_row_id 与当前内容（写 changes.json 的事实依据）
+  3. 生成 changes.json → 给用户审批（写作纪律必读 {GUIDE_PATH}）
+  4. python main.py variant apply <name> changes.json   # 单事务、幂等，不满意改后重新 apply
+  5. python main.py --pdf 简历.pdf --variant <name>     # 或 Web 查看器 /variant/<id>
+
+{_CHANGES_SCHEMA_HINT}
+
+纪律: master 永远不动；每条 update 写 reason；终审/精修由用户在编辑器 diff 页完成。
+完整手册（单一出处）: {WORKFLOW_PATH}"""
+
 
 def _handle_variant(args) -> None:
     """variant 子命令分派：全部为 cv_app.variants 服务层的薄壳。"""
+    if args.variant_action is None:
+        print(_VARIANT_QUICKSTART)
+        sys.exit(1)
     try:
         if args.variant_action == "create":
             jd_text = None
@@ -195,11 +212,14 @@ def main():
     parser.add_argument("--force", action="store_true", help="With --init-db: overwrite existing data (required when tables are not empty)")
     parser.add_argument("--variant", type=str, metavar="NAME", help="With --pdf: export the named variant instead of master")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Web server host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=None, help="Web server port (viewer/tui-web default: 8080, editor default: 5000)")
+    parser.add_argument("--port", type=int, default=None, help="Web server port (viewer/tui-web default: 8080, editor default: 5000; 不可与 --web --edit 双开同用)")
 
     subparsers = parser.add_subparsers(dest="command")
-    variant_parser = subparsers.add_parser("variant", help="管理简历变体（per-JD 定制快照）")
-    variant_sub = variant_parser.add_subparsers(dest="variant_action", required=True)
+    variant_parser = subparsers.add_parser(
+        "variant", help="管理简历变体（per-JD 定制快照）",
+        epilog=_VARIANT_QUICKSTART, formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    variant_sub = variant_parser.add_subparsers(dest="variant_action")
 
     create_p = variant_sub.add_parser("create", help="从 master 创建纯快照变体")
     create_p.add_argument("--name", required=True, help="变体名（唯一，通常用 公司-岗位）")
@@ -255,6 +275,20 @@ def main():
                 sys.exit(1)
         export_pdf(args.pdf, full_detail=args.full_detail, variant_id=variant_id)
         print(f"PDF exported successfully to: {args.pdf}")
+    elif args.web and args.edit:
+        # 双开：编辑器后台线程 + 查看器主线程（Ctrl+C 退出主线程，daemon 线程随之结束）。
+        # --port 只有一个值无法同时指定两个端口，歧义直接拒绝。
+        if args.port is not None:
+            print("Error: --web --edit 双开时 --port 有歧义：查看器固定 8080、编辑器固定 5000，请去掉 --port。")
+            sys.exit(1)
+        import threading
+        editor_thread = threading.Thread(
+            target=run_editor, kwargs={"host": args.host, "port": 5000}, daemon=True,
+        )
+        editor_thread.start()
+        print(f"Starting web editor at http://{args.host}:5000")
+        print(f"Starting web viewer at http://{args.host}:8080")
+        run_viewer(host=args.host, port=8080)
     elif args.edit:
         port = args.port if args.port is not None else 5000
         print(f"Starting web editor at http://{args.host}:{port}")

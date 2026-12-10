@@ -100,6 +100,12 @@ python main.py --edit --host 0.0.0.0 --port 8080
 
 浏览器打开后可直接增删改查所有简历数据，修改即时保存到 SQLite。
 
+```bash
+python main.py --web --edit   # 双开：编辑器 :5000 + 查看器 :8080，边改边看最终效果
+```
+
+双开时两个端口固定（--port 有歧义会报错）；Ctrl+C 同时停止两者。
+
 ### 导出 PDF
 
 ```bash
