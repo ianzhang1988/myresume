@@ -19,6 +19,8 @@
     .item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
     .item-header { font-weight: 600; font-size: 15px; color: #222; cursor: pointer; user-select: none; }
     .item-header:hover { color: #007bff; }
+    .item-header.static { cursor: default; }
+    .item-header.static:hover { color: #222; }
     .item-summary { font-size: 14px; color: #666; margin-top: 4px; }
     .item-summary p { margin: 4px 0 8px 0; }
     .item-summary ul, .item-summary ol { margin: 4px 0; padding-left: 20px; }
@@ -72,14 +74,17 @@
     <div class="card section-experience">
       <h2>Work Experience</h2>
       {% for exp in experiences %}
+      {% set has_detail = exp.detail_html | trim %}
       <div class="item">
-        <div class="item-header" onclick="toggleDetail('exp-{{ exp.id }}', this)">
-          <span class="toggle-icon">▶</span>{{ exp.period }} — {{ exp.company }}
+        <div class="item-header{% if not has_detail %} static{% endif %}"{% if has_detail %} onclick="toggleDetail('exp-{{ exp.id }}', this)"{% endif %}>
+          {% if has_detail %}<span class="toggle-icon">▶</span>{% endif %}{{ exp.period }} — {{ exp.company }}{% if exp.position %} · {{ exp.position }}{% endif %}
         </div>
         <div class="item-summary">{{ exp.summary_html | safe }}</div>
+        {% if has_detail %}
         <div id="exp-{{ exp.id }}" class="item-detail">
           {{ exp.detail_html | safe }}
         </div>
+        {% endif %}
       </div>
       {% endfor %}
     </div>
@@ -87,14 +92,17 @@
     <div class="card section-other">
       <h2>Other Information</h2>
       {% for item in others %}
+      {% set has_detail = item.detail_html | trim %}
       <div class="item">
-        <div class="item-header" onclick="toggleDetail('other-{{ item.id }}', this)">
-          <span class="toggle-icon">▶</span>{{ item.title }}
+        <div class="item-header{% if not has_detail %} static{% endif %}"{% if has_detail %} onclick="toggleDetail('other-{{ item.id }}', this)"{% endif %}>
+          {% if has_detail %}<span class="toggle-icon">▶</span>{% endif %}{{ item.title }}
         </div>
         <div class="item-summary">{{ item.summary_html | safe }}</div>
+        {% if has_detail %}
         <div id="other-{{ item.id }}" class="item-detail">
           {{ item.detail_html | safe }}
         </div>
+        {% endif %}
       </div>
       {% endfor %}
     </div>

@@ -90,6 +90,13 @@ class TestView:
         # summary 中 "**Backend**" 应渲染为 <strong>
         assert "<strong>Backend</strong>" in html
 
+    def test_experience_header_shows_position(self, client):
+        """经历头部格式「时间 — 公司 · 职位」；职位为空时不出现多余分隔符。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        assert "TestCorp · Senior Backend Engineer" in html
+        assert "FirstJob ·" not in html  # seed 中 FirstJob 职位为空
+
     def test_summary_skills_single_column_sections(self, client):
         """解析层 P1+P3（Web 端同步）：Summary/Skills 独立标题，无双栏 grid。"""
         resp = client.get("/")
@@ -147,12 +154,19 @@ class TestView:
         assert 'class="website-bar"' not in html
 
     def test_detail_anchor_contract(self, client, temp_db):
-        """每条 experience/other 的 detail div id 与 header onclick 参数逐一配对、无重复。"""
+        """有 detail 的 experience/other：detail div id 与 header onclick 参数逐一配对、无重复。
+
+        detail 为空的行不渲染折叠区（无箭头无 onclick），不在此契约范围内。
+        """
         resp = client.get("/")
         html = resp.data.decode("utf-8")
         for prefix, table in (("exp", "experience"), ("other", "other_info")):
             db_ids = sorted(
-                _query_values(temp_db, f"SELECT id FROM {table}"), key=int
+                _query_values(
+                    temp_db,
+                    f"SELECT id FROM {table} WHERE TRIM(detail_markdown) != ''",
+                ),
+                key=int,
             )
             div_ids = re.findall(rf'id="{prefix}-(\d+)"', html)
             onclick_ids = re.findall(rf"toggleDetail\('{prefix}-(\d+)'", html)
@@ -162,6 +176,21 @@ class TestView:
             # div id 与 onclick 参数逐一配对，且与 DB 行一一对应
             assert sorted(div_ids, key=int) == [str(i) for i in db_ids]
             assert sorted(onclick_ids, key=int) == [str(i) for i in db_ids]
+
+    def test_empty_detail_has_no_toggle(self, client, temp_db):
+        """detail 为空的条目不渲染折叠箭头/onclick/detail div；有 detail 的保留。"""
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        empty_id = _query_values(
+            temp_db, "SELECT id FROM experience WHERE TRIM(detail_markdown) = ''"
+        )[0]  # seed 中 FirstJob detail 为空
+        assert f"toggleDetail('exp-{empty_id}'" not in html
+        assert f'id="exp-{empty_id}"' not in html
+        full_id = _query_values(
+            temp_db, "SELECT id FROM experience WHERE TRIM(detail_markdown) != '' LIMIT 1"
+        )[0]
+        assert f"toggleDetail('exp-{full_id}'" in html
+        assert f'id="exp-{full_id}"' in html
 
     def test_empty_db_returns_200(self, client, temp_db):
         """4 表全空时页面仍正常渲染（空简历不报错）。"""
