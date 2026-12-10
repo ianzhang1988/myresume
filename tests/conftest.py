@@ -6,10 +6,25 @@ import tempfile
 import pytest
 
 
+def _shm_dir():
+    """测试库落盘位置：优先 tmpfs（/dev/shm）。
+
+    容器 overlayfs 上 SQLite 每次 commit 的 fsync 要 ~81ms（全套件 33-46s），
+    tmpfs 上 ~1ms（全套件 ~5s）。不可写时回落 tempfile 默认目录。
+    """
+    shm = "/dev/shm"
+    if os.path.isdir(shm) and os.access(shm, os.W_OK):
+        return shm
+    return None
+
+
+_SHM_DIR = _shm_dir()
+
+
 @pytest.fixture
 def temp_db(monkeypatch):
     """Create a temporary SQLite DB with seed data and monkeypatch DB_PATH."""
-    fd, path = tempfile.mkstemp(suffix=".db")
+    fd, path = tempfile.mkstemp(suffix=".db", dir=_SHM_DIR)
     os.close(fd)
 
     import cv_app.database as db_module
@@ -78,4 +93,9 @@ def temp_db(monkeypatch):
 
     yield path
 
-    os.unlink(path)
+    # WAL 模式可能留下 -wal/-shm 副文件，一并清理
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            os.unlink(path + suffix)
+        except FileNotFoundError:
+            pass

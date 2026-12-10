@@ -13,7 +13,8 @@
 - 容器中所有 Python 命令必须使用 `.venv-container` 的解释器，例如：
 
 ```bash
-# 运行测试
+# 运行测试（conftest 自动把测试库放 /dev/shm tmpfs；容器 overlayfs fsync 要 ~81ms/次，
+# 落盘会慢 5-8 倍，勿删 conftest 里的 _shm_dir 逻辑）
 .venv-container/bin/python -m pytest -q
 
 # 运行程序
