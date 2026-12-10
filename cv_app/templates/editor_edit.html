@@ -42,7 +42,8 @@
     .md-preview blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid #ddd; color: #666; }
     .md-preview p { margin: 4px 0; }
     .md-preview a { color: #007bff; }
-    .hint { display: block; color: #888; font-size: 12px; margin-top: 3px; font-weight: normal; line-height: 1.4; }
+    .hint { color: #555; font-size: 14px; margin: 4px 0 0; padding-left: 18px; font-weight: normal; line-height: 1.5; }
+    .hint li { margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -72,10 +73,10 @@
       {% set hint = schema.hints.get(col) if schema.hints else none %}
       {% if hint %}
         {% if hint is mapping %}
-          <small class="hint hint-section" data-section="basic">{{ hint.basic }}</small>
-          <small class="hint hint-section" data-section="skills">{{ hint.skills }}</small>
+          <ul class="hint hint-section" data-section="basic">{% for h in hint.basic %}<li>{{ h }}</li>{% endfor %}</ul>
+          <ul class="hint hint-section" data-section="skills">{% for h in hint.skills %}<li>{{ h }}</li>{% endfor %}</ul>
         {% else %}
-          <small class="hint">{{ hint }}</small>
+          <ul class="hint">{% for h in hint %}<li>{{ h }}</li>{% endfor %}</ul>
         {% endif %}
       {% endif %}
       {% if schema.types[col] == 'textarea' %}
@@ -147,16 +148,35 @@
       return tag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
     });
   }
+  // 双层预览：本地 JS 即时渲染（打字零延迟），防抖 500ms 后用服务端权威渲染覆盖，
+  // 保证停笔后与查看器/PDF（同一个 Python markdown 库）完全一致；请求失败静默保留本地结果。
+  var previewTimers = {}, previewTokens = {};
   function updatePreview(id) {
     var el = document.getElementById('preview-' + id);
     if (!el) return;
-    el.innerHTML = sanitizeHtml(mdToHtml(document.getElementById(id).value));
+    var text = document.getElementById(id).value;
+    el.innerHTML = sanitizeHtml(mdToHtml(text));
+    clearTimeout(previewTimers[id]);
+    previewTimers[id] = setTimeout(function() {
+      var token = (previewTokens[id] || 0) + 1;
+      previewTokens[id] = token;
+      fetch('{{ url_for("preview") }}', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'text=' + encodeURIComponent(text)
+      }).then(function(resp) {
+        if (!resp.ok) throw new Error(resp.status);
+        return resp.text();
+      }).then(function(html) {
+        if (previewTokens[id] === token) el.innerHTML = html;  // 只采用最后一次请求的结果
+      }).catch(function() { /* 服务端不可达时保留本地预览 */ });
+    }, 500);
   }
   function mdToHtml(text) {
     if (!text) return '<i>Preview will appear here...</i>';
     var lines = text.split('\n');
-    var out = [], inUl = false, inOl = false, inCodeBlock = false, codeBlockLines = [];
-    function closeLists() { if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } }
+    var out = [], inUl = false, inOl = false, inSub = false, inCodeBlock = false, codeBlockLines = [];
+    function closeLists() { if (inSub) { out.push('</ul>'); inSub = false; } if (inUl) { out.push('</ul>'); inUl = false; } if (inOl) { out.push('</ol>'); inOl = false; } }
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i], t = line.trim();
       if (t.startsWith('```')) {
@@ -180,9 +200,19 @@
       } else if (t.startsWith('> ')) {
         closeLists(); out.push('<blockquote>' + inline(t.substring(2)) + '</blockquote>');
       } else if (t.startsWith('- ')) {
-        if (!inUl) { out.push('<ul>'); inUl = true; }
-        out.push('<li>' + inline(t.substring(2)) + '</li>');
+        // 缩进 ≥4 空格的 - 视为子项目（与服务端 Python-Markdown 嵌套规则对齐，tab_length=4）
+        if (line.length - line.trimStart().length >= 4 && (inOl || inUl)) {
+          if (!inSub) { out.push('<ul>'); inSub = true; }
+          out.push('<li>' + inline(t.substring(2)) + '</li>');
+        } else {
+          if (inSub) { out.push('</ul>'); inSub = false; }
+          if (inOl) { out.push('</ol>'); inOl = false; }
+          if (!inUl) { out.push('<ul>'); inUl = true; }
+          out.push('<li>' + inline(t.substring(2)) + '</li>');
+        }
       } else if (/^\d+\. /.test(t)) {
+        if (inSub) { out.push('</ul>'); inSub = false; }
+        if (inUl) { out.push('</ul>'); inUl = false; }
         if (!inOl) { out.push('<ol>'); inOl = true; }
         out.push('<li>' + inline(t.replace(/^\d+\. /, '')) + '</li>');
       } else if (t === '') {

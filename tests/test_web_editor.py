@@ -135,6 +135,7 @@ CREATE_CASES = [
         {
             "period": "2023.01 - 2024.01",
             "company": "NewCo",
+            "position": "Staff Engineer",
             "summary": "new summary",
             "detail_markdown": "## new detail",
             "sort_order": "4",
@@ -142,6 +143,7 @@ CREATE_CASES = [
         {
             "period": "2023.01 - 2024.01",
             "company": "NewCo",
+            "position": "Staff Engineer",
             "summary": "new summary",
             "detail_markdown": "## new detail",
             "sort_order": 4,
@@ -479,7 +481,7 @@ class TestNextRedirect:
         row = get_variant_rows(vid)["experience"][0]
 
         resp = client.post(f"/save/experience/{row['variant_row_id']}", data={
-            "period": row["period"], "company": row["company"],
+            "period": row["period"], "company": row["company"], "position": row["position"],
             "summary": "精修后的文本", "detail_markdown": row["detail_markdown"],
             "sort_order": str(row["sort_order"]),
             "next": f"/variants/{vid}/diff",
@@ -561,3 +563,25 @@ class TestGuideRoute:
         assert "/guide" in client.get("/").data.decode("utf-8")
         edit_html = client.get(f"/edit/contact/{_get_contact_id(temp_db, 'Email')}").data.decode("utf-8")
         assert "/guide" in edit_html
+
+
+class TestPreviewRoute:
+    """/preview：编辑器防抖预览的服务端权威渲染（与查看器同一个 markdown 库）。"""
+
+    def test_renders_markdown_fragment(self, client):
+        resp = client.post("/preview", data={"text": "**加粗** 和\n\n1. 有序\n2. 列表"})
+        assert resp.status_code == 200
+        html = resp.data.decode("utf-8")
+        assert "<strong>加粗</strong>" in html
+        assert "<ol>" in html and html.count("<li>") == 2
+
+    def test_nested_list_matches_server_semantics(self, client):
+        """4 空格缩进嵌套子列表——本地 JS 预览对齐的正是这套语义。"""
+        resp = client.post("/preview", data={"text": "1. 一\n    - 子项\n2. 二"})
+        html = resp.data.decode("utf-8")
+        assert "<ul>" in html and "子项" in html
+
+    def test_empty_text_returns_empty(self, client):
+        resp = client.post("/preview", data={"text": ""})
+        assert resp.status_code == 200
+        assert resp.data.decode("utf-8").strip() == ""

@@ -22,27 +22,49 @@ TABLE_SCHEMAS = {
         "labels": ["ID", "类型", "内容(Markdown)", "排序"],
         "types": {"id": "hidden", "section_type": "select", "content": "textarea", "sort_order": "number"},
         "options": {"section_type": ["basic", "skills"]},
+        # hints 是 docs/ai-screening-guide.md 的按字段蒸馏（要点清单），完整论述见 /guide
         "hints": {
             "content": {
-                "basic": "1-2 句自信断言式自我评价，避免「吃苦耐劳」式空话；年限等硬条件显式写出（如「5 年以上后端经验」）。写法清单见页头「写作指导」",
-                "skills": "用 JD 原词（JD 写 Kubernetes 就别只写 K8s）；全称+缩写双写（如「大型语言模型（LLM）」）；技能清单是机器抽取权重最高的区块",
+                "basic": [
+                    "1-2 句断言式自我评价：断言评价结论而非描述事实（如「持续超出预期的交付者」）",
+                    "年限等硬条件显式写出（「5 年以上后端经验」），对齐 JD 的评估维度",
+                    "必须可被正文佐证；删掉「较好」「参与过」等模糊词，「吃苦耐劳」类空话无效",
+                    "完整写法清单见页头「写作指导」§4.2",
+                ],
+                "skills": [
+                    "逐岗位镜像 JD 原词：JD 写 Kubernetes 就别只写 K8s",
+                    "全称+缩写双写（「大型语言模型（LLM）」「持续集成（CI/CD）」），覆盖不同分词习惯",
+                    "技能清单是机器抽取权重最高的区块；只写真实具备的技能，面试会拆穿",
+                ],
             },
         },
     },
     "experience": {
-        "columns": ["id", "period", "company", "summary", "detail_markdown", "sort_order"],
-        "labels": ["ID", "时间", "公司", "简述", "详细内容(Markdown)", "排序"],
+        "columns": ["id", "period", "company", "position", "summary", "detail_markdown", "sort_order"],
+        "labels": ["ID", "时间", "公司", "职位", "简述", "详细内容(Markdown)", "排序"],
         "types": {
             "id": "hidden",
             "period": "text",
             "company": "text",
+            "position": "text",
             "summary": "textarea",
             "detail_markdown": "textarea",
             "sort_order": "number",
         },
         "hints": {
-            "summary": "量化成果（「P99 延迟降低 40%」优于「优化了性能」）；技术栈写进成果句（「用 Go 重构订单服务，QPS 提升 3 倍」）；动词开头、结果收尾",
-            "detail_markdown": "同简述的写法：量化成果优先，可按「主要职责 / 技术亮点」分段",
+            "position": [
+                "头衔在真实范围内向目标岗位靠拢（指南 §3），不虚构",
+            ],
+            "summary": [
+                "量化成果：「P99 延迟降低 40%」优于「优化了性能」",
+                "技术栈写进成果句：「用 Go 重构订单服务，QPS 提升 3 倍」，同时命中关键词匹配",
+                "动词开头、结果收尾，对齐 AI 筛选训练数据里的「好简历」范式",
+            ],
+            "detail_markdown": [
+                "沿用简述三件套：量化成果、技术栈进成果句、动词开头",
+                "可按「主要职责 / 技术亮点」分段，每条都要经得起面试追问",
+                "列表嵌套子项需缩进 4 个空格（服务端 Markdown 解析规则）",
+            ],
         },
     },
     "other_info": {
@@ -56,8 +78,13 @@ TABLE_SCHEMAS = {
             "sort_order": "number",
         },
         "hints": {
-            "summary": "参考工作经历的写法；开源/博客等给出可验证数据（Star 数、阅读量）",
-            "detail_markdown": "给出可验证数据（Star 数、阅读量、链接），避免空泛描述",
+            "summary": [
+                "参考工作经历的写法：量化 + 动词开头",
+                "开源/博客等给出可验证数据（Star 数、阅读量）",
+            ],
+            "detail_markdown": [
+                "给出可验证数据与链接（Star 数、阅读量），避免空泛描述",
+            ],
         },
     },
 }
@@ -175,6 +202,16 @@ def delete(table, id):
         except sqlite3.Error as e:
             flash(f"删除失败: {e}", "error")
     return redirect(url_for("index"))
+
+
+@app.route("/preview", methods=["POST"])
+def preview():
+    """编辑器预览：服务端权威 Markdown 渲染（与查看器/PDF 同一个 markdown 库）。
+
+    客户端本地 JS 即时渲染保证打字流畅，防抖后请求本接口覆盖为权威结果。
+    返回 HTML 片段，与 viewer 一样不做额外 sanitize（本地单用户编辑器）。
+    """
+    return md_lib.markdown(request.form.get("text", ""))
 
 
 _GUIDE_PATH = os.path.join(os.path.dirname(__file__), "..", "docs", "ai-screening-guide.md")
