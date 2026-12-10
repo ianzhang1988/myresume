@@ -13,29 +13,29 @@ class Contact:
 
 @dataclass
 class Intro:
-    id: int
     section_type: str  # 'basic' or 'skills'
     content: str
     sort_order: int
+    id: Optional[int] = None  # 数据库 AUTOINCREMENT，写入 DAO 时可省略
 
 
 @dataclass
 class Experience:
-    id: int
     period: str
     company: str
     summary: str
     detail_markdown: str
     sort_order: int
+    id: Optional[int] = None  # 数据库 AUTOINCREMENT，写入 DAO 时可省略
 
 
 @dataclass
 class OtherInfo:
-    id: int
     title: str
     summary: str
     detail_markdown: str
     sort_order: int
+    id: Optional[int] = None  # 数据库 AUTOINCREMENT，写入 DAO 时可省略
 
 
 @dataclass

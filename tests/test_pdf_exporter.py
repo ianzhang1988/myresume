@@ -1,9 +1,11 @@
 """Tests for cv_app.pdf_exporter."""
 
+import os
 import re
 import sqlite3
 import pytest
-import fitz
+import pymupdf as fitz
+import cv_app.pdf_exporter as pdf_exporter
 from cv_app.pdf_exporter import _prepare_html, _strip_duplicate_heading, export_pdf
 
 
@@ -222,3 +224,23 @@ class TestExportPdf:
         ]
         doc.close()
         assert not tiny_spans, "不应存在 < 2pt 的极小字号 span（隐形文字载体）"
+
+    def test_export_pdf_failure_leaves_no_partial_file(self, temp_db, tmp_path, monkeypatch):
+        """原子写契约（S1）：导出中途异常时，不残留残缺文件、不覆盖已有好文件。
+
+        拦住：写一半的坏 PDF 被当成品投出去，或把上一份好简历覆盖成坏文件。
+        """
+        pdf_path = tmp_path / "resume.pdf"
+        original = b"OLD GOOD PDF"
+        pdf_path.write_bytes(original)
+
+        def boom(self, writer, rectfn, positioner=None):
+            raise RuntimeError("模拟写入中途崩溃")
+
+        monkeypatch.setattr(pdf_exporter.fitz.Story, "write", boom)
+        with pytest.raises(RuntimeError, match="模拟写入中途崩溃"):
+            export_pdf(str(pdf_path))
+
+        # 旧文件原封不动，且目录下无临时文件残留
+        assert pdf_path.read_bytes() == original
+        assert os.listdir(tmp_path) == ["resume.pdf"]

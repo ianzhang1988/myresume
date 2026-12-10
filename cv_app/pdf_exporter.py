@@ -1,6 +1,7 @@
 import os
+import tempfile
 import markdown as md_lib
-import fitz
+import pymupdf as fitz
 from jinja2 import Template
 from .database import get_contacts, get_intros, get_experiences, get_other_infos
 from .models import RenderedExperience, RenderedOtherInfo
@@ -266,7 +267,6 @@ def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> 
     html = _prepare_html(full_detail=full_detail, variant_id=variant_id)
 
     story = fitz.Story(html=html)
-    writer = fitz.DocumentWriter(output_path)
 
     mediabox = fitz.paper_rect("a4")
     where = mediabox + (36, 36, -36, -36)
@@ -274,5 +274,18 @@ def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> 
     def rectfn(rect_num, filled):
         return mediabox, where, fitz.Matrix(1, 1)
 
-    story.write(writer, rectfn)
-    writer.close()
+    # 原子写：先写同目录临时文件，全部成功后再 os.replace 替换目标，
+    # 避免中途异常留下残缺 PDF（或覆盖掉上一份好文件）
+    out_dir = os.path.dirname(os.path.abspath(output_path))
+    fd, tmp_path = tempfile.mkstemp(suffix=".pdf", dir=out_dir)
+    os.close(fd)
+    try:
+        writer = fitz.DocumentWriter(tmp_path)
+        try:
+            story.write(writer, rectfn)
+        finally:
+            writer.close()
+        os.replace(tmp_path, output_path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
