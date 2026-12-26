@@ -96,11 +96,12 @@ PDF_TEMPLATE = """<!doctype html>
     .item-summary li {
       margin-bottom: 1pt;
     }
+    /* 注意：不要给跨页容器加 padding——MuPDF Story 对带 padding 的跨页盒子
+       会提前判定 more=False，直接截断后续全部内容（2026-12 实测踩坑） */
     .item-detail {
       font-size: 10pt;
       color: #444;
       margin-top: 6pt;
-      padding: 6pt 8pt;
       background: #f7f8fa;
       border-radius: 3pt;
     }
