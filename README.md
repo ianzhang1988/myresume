@@ -144,7 +144,17 @@ tar xf cv-bundle-x86_64-*.tar.gz && cd cv-bundle
 ./update.sh cv-app-update-x86_64-*.tar.gz && sudo systemctl restart cv-viewer
 ```
 
-可选环境变量：`ARCH`（默认取本机）、`PIP_INDEX`（默认清华源）、`PBS_TARBALL`（本地预下载的 standalone python 包，离线/跨架构构建用）、`UV_PYTHON_INSTALL_MIRROR`（PBS 下载镜像）、`INCLUDE_DB=0`（不把真实简历库打进包）。长期运行可用 systemd unit 指向 `run.sh`。包内不含 pymupdf 的版面分析/LLM 周边依赖（onnxruntime/numpy 等，`pyproject.toml` 里 `override-dependencies` 裁剪，本项目只用 fitz 核心）。
+加入 systemd 服务（崩溃自动重启 + 开机自启，生产环境推荐）：
+
+```bash
+tar xf cv-bundle-x86_64-*.tar.gz && cd cv-bundle
+sudo ./install-service.sh        # 生成 unit、enable --now；uninstall 参数可卸载
+journalctl -u cv-viewer -f       # 跟踪日志
+```
+
+`install-service.sh` 会按包实际解压路径生成 `/etc/systemd/system/cv-viewer.service`（模板在 `packaging/cv-viewer.service`，`Restart=always` + 重启风暴保护），之后日常更新代码只需 `./update.sh <更新包> && sudo systemctl restart cv-viewer`。
+
+可选环境变量：`ARCH`（默认取本机）、`PIP_INDEX`（默认清华源）、`PBS_TARBALL`（本地预下载的 standalone python 包，离线/跨架构构建用）、`UV_PYTHON_INSTALL_MIRROR`（PBS 下载镜像）、`INCLUDE_DB=0`（不把真实简历库打进包）。包内不含 pymupdf 的版面分析/LLM 周边依赖（onnxruntime/numpy 等，`pyproject.toml` 里 `override-dependencies` 裁剪，本项目只用 fitz 核心）。
 
 ## 数据表说明
 

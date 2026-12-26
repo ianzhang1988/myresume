@@ -1,0 +1,20 @@
+# CV Viewer systemd unit 模板——不要直接 systemctl link 本文件（路径是占位符）。
+# 在包目录内执行 ./install-service.sh，它会按包实际解压路径生成并启用服务。
+[Unit]
+Description=CV Viewer (简历查看器)
+After=network.target
+
+[Service]
+Type=simple
+# __BUNDLE_DIR__ 由 install-service.sh 替换为包的实际解压路径
+WorkingDirectory=__BUNDLE_DIR__/app
+# 默认只读模式（--web），可安全暴露；需要编辑器时改成 "--web --edit"（勿裸奔公网）
+ExecStart=__BUNDLE_DIR__/run.sh --web
+Restart=always
+RestartSec=5
+# 防重启风暴：60 秒内退出超过 10 次则停拉，排查后 systemctl reset-failed cv-viewer 恢复
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+[Install]
+WantedBy=multi-user.target

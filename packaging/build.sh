@@ -74,8 +74,9 @@ cp -r cv_app "$STAGE/app/"
 cp docs/ai-screening-guide.md docs/variant-workflow.md "$STAGE/app/docs/"
 [ "$INCLUDE_DB" = "1" ] && cp cv_data/resume.db "$STAGE/app/cv_data/"
 find "$STAGE/app" -name __pycache__ -type d -exec rm -rf {} +
-cp packaging/bundle-scripts/run.sh packaging/bundle-scripts/update.sh "$STAGE/"
-chmod +x "$STAGE/run.sh" "$STAGE/update.sh"
+cp packaging/bundle-scripts/run.sh packaging/bundle-scripts/update.sh packaging/bundle-scripts/install-service.sh "$STAGE/"
+cp packaging/cv-viewer.service "$STAGE/"
+chmod +x "$STAGE/run.sh" "$STAGE/update.sh" "$STAGE/install-service.sh"
 
 # ---- 4. 冒烟（env -i 干净环境，证明包不依赖外部 env / 本机 python）--------
 log "冒烟验证（干净环境导出 PDF + 起 Web）"
