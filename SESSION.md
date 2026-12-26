@@ -4,6 +4,14 @@
 > **日期**: 2026-12-10  
 > **任务**: 编辑页写作提示迭代 + experience 加职位字段  
 
+## 本次会话（2026-12-26）
+
+1. ✅ 部署打包方案调研：对比 wheelhouse / Astral standalone Python / PEX / PyInstaller / Docker，拍板 **Astral 自包含 tar**（依赖全 manylinux wheel 免编译；PBS 只提供可搬运解释器，打包脚本自己写；venv 有 pyvenv.cfg 绝对路径断链坑故依赖直装 standalone python 本体）
+2. ✅ `packaging/build.sh`：uv 下 standalone python（可 PBS_TARBALL 离线/跨架构、UV_PYTHON_INSTALL_MIRROR 镜像）→ 移除 EXTERNALLY-MANAGED 标记（PEP 668，踩过）→ uv.lock 导出依赖装 site-packages → 摆 app/（cv_data 在 app 下零代码改动命中默认 DB 路径）→ env -i 冒烟（PDF+Web）→ 双产物：全量包 ~152MB + 更新包 ~68K（仅 app 代码）+ sha256；旋钮 ARCH/PYVER/PIP_INDEX（默认清华）/INCLUDE_DB
+3. ✅ 包内命令：`run.sh`（参数透传启动）、`update.sh <更新包>`（备份→解包→保 cv_data→导入+PDF 冒烟→失败自动回滚）
+4. ✅ 端到端实测：干净目录解包→PDF/Web 正常→update.sh 应用更新包后数据保留、备份无残留、服务可跑；.packaging/ 已 gitignore，README 加部署一节
+5. ✅ 依赖裁剪：pymupdf 2.2 把 onnxruntime/numpy/networkx/psutil/tabulate/pymupdf4llm/pymupdf-layout 写死为硬依赖（项目只用 fitz 核心，隔离 venv 实测真实导出/Web 路径全通），pyproject `override-dependencies` 用 `sys_platform == 'never'` 移除（uv 文档推荐写法），uv.lock 重生成、.venv-container 同步卸载、175 测试全绿；包 152M→**109M**（388M→251M 解压），重打包冒烟通过。注：pymupdf 核心 wheel 自带 pymupdf4llm 兼容目录（944K），非多余 dist
+
 ## 本次会话（2026-12-10）
 
 1. ✅ 写作提示排查：功能早已存在（`3fc3cf7`），用户看不到系 host 旧编辑器进程缓存模块级 `TABLE_SCHEMAS`，重启即恢复
@@ -16,6 +24,9 @@
 9. ✅ 连接管理正规化（D12）：`get_db` 请求级连接（flask.g + register_teardown，Flask 官方模式）+ 每连接 WAL/busy_timeout；非请求路径维持每操作一连接；新增 4 用例，167 全绿；生产库已转 WAL（-wal/-shm 副文件正常）。测试提速根因查明：容器 overlayfs fsync 81ms/次
 10. ✅ 测试提速落地（仅 tmpfs 方案）：conftest `_shm_dir()` 探测 /dev/shm 可写则测试库放 tmpfs、否则回落；167 用例 29.7s→5.7s；xdist/模板库方案按拍板不做；AGENTS.md 加注勿删
 11. ✅ Web 端空 detail 不渲染折叠箭头：viewer.html 按 `detail_html | trim` 判空——空则无 onclick/箭头/detail div，header 加 `.static`（cursor 还原）；锚点契约用例改只统计有 detail 的行，新增空 detail 无箭头用例；168 全绿
+12. ✅ 已提交 7 个主题 commit（06fa6e1~ba06047，hunk 级拆分，逐提交验证全绿可 bisect），工作区已干净
+13. ✅ Web 端 PDF 下载链接（简略版 `/pdf` + 详细版 `/pdf?detail=1` + 变体 `/variant/<id>/pdf`）：pdf_exporter 抽 `_build_story` + 新增 `render_pdf_bytes`（BytesIO 内存导出），viewer 顶部加下载栏；新增 6 用例；need_improve 待改进清空
+14. ✅ 修复详细版 PDF 截断 bug：`.item-detail` 的 `padding: 6pt 8pt` 触发 MuPDF Story 跨页 bug（带 padding 盒子跨页提前 `more=False`，真实库 4 段经历只出 2 页丢 3 段）；去掉 padding 保留灰底/圆角/margin，CSS 加注释防回归，新增长详情跨页回归用例；175 全绿
 7. ✅ variant CLI 可读性：裸 `variant` 从 argparse 一句 usage 改为打印 agent 快速上手（五步闭环 + changes.json 骨架 + 手册单一出处指针）并 exit 1；`variant --help` epilog 同步；新增 2 用例，161 全绿。副带效果：该次实跑触发 main() 自动迁移，生产库 resume.db 已升 v3
 
 ## 上一轮（2026-12-09，前置 64601f3）

@@ -118,6 +118,34 @@ python main.py --pdf resume.pdf --full-detail
 
 使用 PyMuPDF Story API 将 HTML 渲染为 A4 PDF，中文支持完善。
 
+## 部署到其他 Linux（自包含包）
+
+`packaging/build.sh` 把应用打成**零依赖**的自包含 tar 包：内嵌 Astral standalone Python（解释器 + 全部依赖随包携带，目标机无需 Python、无需联网、无需编译）：
+
+```bash
+./packaging/build.sh          # 产物在 .packaging/out/（需 uv；首次会下载 standalone python 并缓存）
+```
+
+| 产物 | 用途 |
+|---|---|
+| `cv-bundle-<arch>-<日期>.tar.gz` | 全量包（~110MB），首次部署 |
+| `cv-app-update-<arch>-<日期>.tar.gz` | 仅应用代码（~1MB），日常更新 |
+
+首次部署（目标机只需 glibc Linux、架构匹配）：
+
+```bash
+tar xf cv-bundle-x86_64-*.tar.gz && cd cv-bundle
+./run.sh --web --edit --host 0.0.0.0     # 查看器 8080 + 编辑器 5000
+```
+
+日常更新代码（数据 `app/cv_data/` 不受影响，冒烟失败自动回滚）：
+
+```bash
+./update.sh cv-app-update-x86_64-*.tar.gz && sudo systemctl restart cv-viewer
+```
+
+可选环境变量：`ARCH`（默认取本机）、`PIP_INDEX`（默认清华源）、`PBS_TARBALL`（本地预下载的 standalone python 包，离线/跨架构构建用）、`UV_PYTHON_INSTALL_MIRROR`（PBS 下载镜像）、`INCLUDE_DB=0`（不把真实简历库打进包）。长期运行可用 systemd unit 指向 `run.sh`。包内不含 pymupdf 的版面分析/LLM 周边依赖（onnxruntime/numpy 等，`pyproject.toml` 里 `override-dependencies` 裁剪，本项目只用 fitz 核心）。
+
 ## 数据表说明
 
 | 表名 | 说明 |
