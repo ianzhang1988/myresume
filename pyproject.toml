@@ -20,6 +20,19 @@ dev = [
 [tool.uv]
 # 应用项目（非库）：不构建/安装自身，只管依赖
 package = false
+# pymupdf 2.2 把版面分析/LLM 周边写死为硬依赖（onnxruntime/numpy 等解压 ~135MB），
+# 本项目只用 fitz 核心（Story API），实测裁剪后导出/Web 全链路正常。
+# `sys_platform == 'never'` 为 uv 文档推荐的“移除依赖”写法；若未来用到对应功能，删除对应行并 uv lock。
+override-dependencies = [
+    "pymupdf-layout; sys_platform == 'never'",
+    "pymupdf_layout; sys_platform == 'never'",
+    "pymupdf4llm; sys_platform == 'never'",
+    "onnxruntime; sys_platform == 'never'",
+    "numpy; sys_platform == 'never'",
+    "networkx; sys_platform == 'never'",
+    "psutil; sys_platform == 'never'",
+    "tabulate; sys_platform == 'never'",
+]
 
 [[tool.uv.index]]
 # 容器/国内环境访问 PyPI 官方源极慢，默认走清华镜像
