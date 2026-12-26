@@ -1,8 +1,10 @@
+import io
 import os
 import markdown as md_lib
-from flask import Flask, render_template_string, abort
+from flask import Flask, render_template_string, abort, request, send_file
 from .database import get_contacts, get_intros, get_experiences, get_other_infos, register_teardown
 from .models import RenderedExperience, RenderedOtherInfo
+from .pdf_exporter import render_pdf_bytes
 from .text_utils import strip_duplicate_heading
 from . import variants as variants_service
 
@@ -90,6 +92,7 @@ def _render(variant_id=None, banner=None):
         experiences=rendered_experiences,
         others=rendered_others,
         banner=banner,
+        variant_id=variant_id,
     )
 
 
@@ -111,6 +114,35 @@ def view_variant(variant_id):
     if parts:
         banner += f"（{' / '.join(parts)}）"
     return _render(variant_id=variant_id, banner=banner)
+
+
+def _pdf_response(variant_id=None):
+    """导出 PDF 附件：默认简略版（仅摘要），?detail=1 导出详细版。"""
+    full_detail = request.args.get("detail") == "1"
+    data = render_pdf_bytes(full_detail=full_detail, variant_id=variant_id)
+    filename = "resume-detail.pdf" if full_detail else "resume.pdf"
+    return send_file(
+        io.BytesIO(data),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@app.route("/pdf")
+def download_pdf():
+    """下载 master 简历 PDF。"""
+    return _pdf_response()
+
+
+@app.route("/variant/<int:variant_id>/pdf")
+def download_variant_pdf(variant_id):
+    """下载指定变体快照的 PDF。"""
+    try:
+        variants_service.get_variant(variant_id)
+    except ValueError:
+        abort(404)
+    return _pdf_response(variant_id=variant_id)
 
 
 def run_viewer(host="127.0.0.1", port=8080, debug=False):

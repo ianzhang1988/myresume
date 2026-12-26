@@ -1,3 +1,4 @@
+import io
 import os
 import tempfile
 import markdown as md_lib
@@ -264,10 +265,9 @@ def _prepare_html(full_detail: bool = False, variant_id=None) -> str:
     )
 
 
-def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> None:
-    """Export resume to PDF using PyMuPDF Story API."""
+def _build_story(full_detail: bool = False, variant_id=None):
+    """构建 PyMuPDF Story 与页面回调，供文件导出和内存流导出复用。"""
     html = _prepare_html(full_detail=full_detail, variant_id=variant_id)
-
     story = fitz.Story(html=html)
 
     mediabox = fitz.paper_rect("a4")
@@ -275,6 +275,25 @@ def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> 
 
     def rectfn(rect_num, filled):
         return mediabox, where, fitz.Matrix(1, 1)
+
+    return story, rectfn
+
+
+def render_pdf_bytes(full_detail: bool = False, variant_id=None) -> bytes:
+    """在内存中渲染 PDF 并返回字节串（供 Web 下载，无需落盘临时文件）。"""
+    story, rectfn = _build_story(full_detail=full_detail, variant_id=variant_id)
+    buf = io.BytesIO()
+    writer = fitz.DocumentWriter(buf)
+    try:
+        story.write(writer, rectfn)
+    finally:
+        writer.close()
+    return buf.getvalue()
+
+
+def export_pdf(output_path: str, full_detail: bool = False, variant_id=None) -> None:
+    """Export resume to PDF using PyMuPDF Story API."""
+    story, rectfn = _build_story(full_detail=full_detail, variant_id=variant_id)
 
     # 原子写：先写同目录临时文件，全部成功后再 os.replace 替换目标，
     # 避免中途异常留下残缺 PDF（或覆盖掉上一份好文件）

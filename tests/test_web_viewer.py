@@ -242,3 +242,59 @@ class TestView:
         resp = client.get("/")
         html = resp.data.decode("utf-8")
         assert "+86 138-0000-0000" not in html
+
+
+class TestPdfDownload:
+    """Web 端 PDF 下载：简略版 / 详细版分开导出，变体页下载对应快照。"""
+
+    @staticmethod
+    def _pdf_text(data: bytes) -> str:
+        import pymupdf as fitz
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            return "".join(page.get_text() for page in doc)
+
+    def test_viewer_page_has_brief_and_full_links(self, client):
+        resp = client.get("/")
+        html = resp.data.decode("utf-8")
+        assert 'href="/pdf"' in html
+        assert 'href="/pdf?detail=1"' in html
+
+    def test_download_brief_pdf(self, client):
+        resp = client.get("/pdf")
+        assert resp.status_code == 200
+        assert resp.mimetype == "application/pdf"
+        assert "resume.pdf" in resp.headers["Content-Disposition"]
+        assert resp.data.startswith(b"%PDF")
+        text = self._pdf_text(resp.data)
+        assert "TestCorp" in text
+        assert "Performance tuning" not in text
+
+    def test_download_full_pdf(self, client):
+        resp = client.get("/pdf?detail=1")
+        assert resp.status_code == 200
+        assert "resume-detail.pdf" in resp.headers["Content-Disposition"]
+        assert "Performance tuning" in self._pdf_text(resp.data)
+
+    def test_variant_page_links_and_download_use_variant(self, client, temp_db):
+        from cv_app.variants import apply_changes, create_variant
+
+        vid = create_variant("acme-be", company="Acme", role="后端")
+        origin = _query_values(
+            temp_db,
+            "SELECT id FROM experience WHERE variant_id IS NULL ORDER BY id LIMIT 1",
+        )[0]
+        apply_changes(vid, {"updates": [
+            {"table": "experience", "origin_row_id": origin,
+             "field": "summary", "value": "VARIANT_PDF_MARKER"},
+        ]})
+
+        html = client.get(f"/variant/{vid}").data.decode("utf-8")
+        assert f'href="/variant/{vid}/pdf"' in html
+        assert f'href="/variant/{vid}/pdf?detail=1"' in html
+
+        resp = client.get(f"/variant/{vid}/pdf")
+        assert resp.status_code == 200
+        assert "VARIANT_PDF_MARKER" in self._pdf_text(resp.data)
+
+    def test_unknown_variant_pdf_returns_404(self, client):
+        assert client.get("/variant/99999/pdf").status_code == 404

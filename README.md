@@ -87,7 +87,7 @@ python main.py --web
 python main.py --web --host 0.0.0.0 --port 9000
 ```
 
-浏览器中以网页形式展示简历，点击工作经历/其他信息条目可展开查看详细 Markdown 内容。
+浏览器中以网页形式展示简历，点击工作经历/其他信息条目可展开查看详细 Markdown 内容。顶部提供「简略版（仅摘要）」与「详细版（含全部详情）」PDF 下载链接（对应 `/pdf` 与 `/pdf?detail=1`，变体页 `/variant/<id>` 下载对应变体快照）。
 
 ### Web 在线编辑
 

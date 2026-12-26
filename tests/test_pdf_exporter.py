@@ -245,3 +245,48 @@ class TestExportPdf:
         # 旧文件原封不动，且目录下无临时文件残留
         assert pdf_path.read_bytes() == original
         assert os.listdir(tmp_path) == ["resume.pdf"]
+
+
+class TestRenderPdfBytes:
+    """render_pdf_bytes：内存流导出，与 export_pdf 共用 _build_story。"""
+
+    def test_brief_and_full_bytes(self, temp_db):
+        from cv_app.pdf_exporter import render_pdf_bytes
+
+        brief = render_pdf_bytes(full_detail=False)
+        full = render_pdf_bytes(full_detail=True)
+        assert brief.startswith(b"%PDF") and full.startswith(b"%PDF")
+
+        def _text(data: bytes) -> str:
+            with fitz.open(stream=data, filetype="pdf") as doc:
+                return "".join(page.get_text() for page in doc)
+
+        brief_text = _text(brief)
+        assert "TestCorp" in brief_text
+        assert "Performance tuning" not in brief_text
+        assert "Performance tuning" in _text(full)
+
+    def test_multipage_detail_not_truncated_at_page_break(self, temp_db):
+        """回归：详情块跨页时不得提前结束（曾因 .item-detail padding 导致后续经历整段丢失）。"""
+        conn = sqlite3.connect(temp_db)
+        long_detail = "## 职责\n" + "\n".join(
+            f"- 第 {i} 条：负责分布式系统性能优化与稳定性建设，覆盖监控告警、限流降级与故障演练"
+            for i in range(35)
+        )
+        conn.execute(
+            "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
+            ("2015.01 - 2018.01", "PageBreakCorp", "长详情跨页测试", long_detail, 0),
+        )
+        conn.execute(
+            "INSERT INTO experience (period, company, summary, detail_markdown, sort_order) VALUES (?, ?, ?, ?, ?)",
+            ("2012.01 - 2014.12", "TailCorp", "尾段公司", "## 尾段详情标记", 99),
+        )
+        conn.commit()
+        conn.close()
+
+        data = pdf_exporter.render_pdf_bytes(full_detail=True)
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            assert len(doc) >= 2, "长详情应产生多页"
+            text = "".join(page.get_text() for page in doc)
+        assert "TailCorp" in text, "跨页后尾段经历被截断"
+        assert "尾段详情标记" in text

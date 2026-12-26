@@ -12,6 +12,9 @@
     .contact-bar { text-align: left; font-size: 14px; color: #555; margin-bottom: 4px; }
     .contact-bar span { margin: 0 10px; }
     .website-bar { text-align: left; font-size: 13px; color: #666; margin-bottom: 8px; padding-left: 10px; }
+    .pdf-bar { font-size: 13px; color: #666; margin-top: 10px; }
+    .pdf-bar a { color: #007bff; text-decoration: none; }
+    .pdf-bar a:hover { text-decoration: underline; }
     h1 { text-align: center; margin: 0 0 10px; font-size: 28px; color: #222; }
     h2 { font-size: 20px; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px; margin-top: 0; color: #222; }
     h3 { font-size: 16px; margin: 12px 0 6px; color: #333; }
@@ -55,6 +58,8 @@
       {% if website %}
       <div class="website-bar"><strong>{{ website.type }}</strong>: {{ website.value }}</div>
       {% endif %}
+      {% set pdf_url = url_for('download_variant_pdf', variant_id=variant_id) if variant_id else url_for('download_pdf') %}
+      <div class="pdf-bar">下载 PDF：<a href="{{ pdf_url }}">简略版（仅摘要）</a> · <a href="{{ pdf_url }}?detail=1">详细版（含全部详情）</a></div>
     </div>
 
     {% if basic_html %}
